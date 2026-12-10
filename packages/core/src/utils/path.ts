@@ -30,3 +30,8 @@ export function isWithin(parent: string, child: string): boolean {
     (!isAbsolute(path) && path !== '..' && !path.startsWith(`..${sep}`))
   );
 }
+
+/** 两个目录相同或一方包含另一方时，目录范围重叠。 */
+export function pathsOverlap(a: string, b: string): boolean {
+  return isWithin(a, b) || isWithin(b, a);
+}

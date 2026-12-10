@@ -1,6 +1,10 @@
+import { isAbsolute } from 'node:path';
+
 import type { CompileOptions } from '@mdx-js/mdx';
 import type { HeadConfig, HeadTag, SiteData } from 'phyllo';
 import validate from 'validate-npm-package-name';
+
+import { isNonRootPath } from '../routing/routes';
 
 /** head 声明允许的标签。 */
 const HEAD_TAGS = new Set<string>([
@@ -49,6 +53,8 @@ export interface Config extends SiteData {
   content?: string;
   /** 构建输出目录，相对于站点根目录。 */
   outdir?: string;
+  /** 站内发布前缀到静态文件目录的映射，目录相对于站点根目录。 */
+  static?: Record<string, string>;
   markdown?: {
     /** 使用 Shiki 为 Markdown 代码块添加语法高亮，默认开启。 */
     highlight?: boolean;
@@ -150,6 +156,31 @@ export function resolveConfig(value: Config): ResolvedConfig {
     invalid('outdir', 'a string');
   }
 
+  if (value.static !== undefined && !isObject(value.static)) {
+    invalid('static', 'an object');
+  }
+
+  for (const [prefix, directory] of Object.entries(value.static ?? {})) {
+    if (
+      !prefix.endsWith('/') ||
+      prefix.includes('*') ||
+      !isNonRootPath(prefix.slice(0, -1))
+    ) {
+      throw new Error(
+        `Invalid static prefix: ${prefix}. Use an encoded /directory/ prefix.`,
+      );
+    }
+
+    if (
+      typeof directory !== 'string' ||
+      !directory.trim() ||
+      directory.includes('\0') ||
+      isAbsolute(directory)
+    ) {
+      invalid(`static[${JSON.stringify(prefix)}]`, 'a relative directory path');
+    }
+  }
+
   if (value.markdown !== undefined) {
     if (!isObject(value.markdown)) {
       invalid('markdown', 'an object');
@@ -184,6 +215,7 @@ export function resolveConfig(value: Config): ResolvedConfig {
     search: value.search ?? false,
     content: value.content ?? 'content',
     outdir: value.outdir ?? 'dist',
+    static: value.static ?? {},
     markdown: {
       highlight: value.markdown?.highlight ?? true,
       remarkPlugins: value.markdown?.remarkPlugins ?? [],

@@ -86,6 +86,7 @@ test('配置缺省值', () => {
     search: false,
     content: 'content',
     outdir: 'dist',
+    static: {},
     markdown: { highlight: true, remarkPlugins: [], rehypePlugins: [] },
   });
 
@@ -109,6 +110,16 @@ test('配置缺省值', () => {
     head: { meta: [{ name: 'theme-color', content: '#fff' }] },
   });
   expect(resolved.markdown.highlight).toBe(false);
+});
+
+test('静态目录前缀', () => {
+  const theme = 'phyllo-theme-example';
+
+  for (const prefix of ['/', '//', '/demo', '/_phyllo/']) {
+    expect(() =>
+      resolveConfig({ theme, static: { [prefix]: '../demo/dist' } }),
+    ).toThrow(`Invalid static prefix: ${prefix}.`);
+  }
 });
 
 test('类型以外的配置约束', () => {

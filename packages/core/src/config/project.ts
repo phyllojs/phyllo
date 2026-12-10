@@ -15,6 +15,16 @@ import {
   resolveHead,
 } from './index';
 
+/** 保留缺失的站点目录路径，开发服务可在目录创建后重试。 */
+export class MissingDirectoryError extends Error {
+  constructor(
+    kind: 'Content' | 'Static',
+    readonly path: string,
+  ) {
+    super(`${kind} directory not found: ${path}`);
+  }
+}
+
 /**
  * 解析后的站点工程信息。
  */
@@ -135,7 +145,7 @@ export async function loadProject(directory = '.'): Promise<Project> {
   }
 
   if (!(await stat(content).catch(() => undefined))?.isDirectory()) {
-    throw new Error(`Content directory not found: ${content}`);
+    throw new MissingDirectoryError('Content', content);
   }
   const protectedPaths = await Promise.all(
     ['public', 'node_modules', 'themes', '.git'].map(path =>

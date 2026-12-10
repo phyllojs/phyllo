@@ -15,10 +15,8 @@ const state = {
     ['/broken', 'broken.html'],
     ['/old', 'old.html'],
   ]),
-  files: new Map<string, Blob | string>([
-    ['logo.svg', new Blob(['svg'])],
-    ['note.txt', 'plain text'],
-  ]),
+  files: new Map<string, Blob | string>([['note.txt', 'plain text']]),
+  staticFiles: new Map([['logo.svg', '/site/public/logo.svg']]),
 };
 
 test('失败页面优先', () => {
@@ -51,6 +49,7 @@ test('重定向与别名优先', () => {
 
 test('编码地址与输出文件', () => {
   const encoded = {
+    staticFiles: new Map<string, string>(),
     failures: new Map<string, unknown>([['/%E5%9D%8F', broken]]),
     redirects: new Map<string, string>([['/%E5%86%85%E5%AE%B9', '/new']]),
     aliases: new Map<string, string>([
@@ -92,22 +91,21 @@ test('编码地址与输出文件', () => {
   expect(resolveRequest('/a b', encoded)).toEqual({ type: 'missing' });
 });
 
-test('页面与静态文件', async () => {
+test('页面与静态文件', () => {
   expect(resolveRequest('/page', state)).toEqual({
     type: 'page',
     url: '/page',
   });
 
-  const file = resolveRequest('/logo.svg', state);
+  expect(resolveRequest('/logo.svg', state)).toEqual({
+    type: 'static',
+    source: '/site/public/logo.svg',
+  });
 
-  expect(file.type).toBe('file');
-
-  if (file.type === 'file') {
-    expect(await file.content.text()).toBe('svg');
-  }
   expect(resolveRequest('/note.txt', state)).toEqual({ type: 'missing' });
   expect(resolveRequest('/nope', state)).toEqual({ type: 'missing' });
 });
+
 
 test('全局错误优先', () => {
   const global = { ...state, error: broken };

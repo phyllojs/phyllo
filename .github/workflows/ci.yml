@@ -44,6 +44,9 @@ jobs:
       - name: Verify asset build
         run: bun scripts/verify-asset-build.ts
 
+      - name: Verify static files
+        run: bun scripts/verify-static.ts
+
       - name: Verify symlink content
         run: bun scripts/verify-symlinks.ts
 

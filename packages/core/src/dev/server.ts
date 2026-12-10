@@ -8,7 +8,7 @@ import {
   resolveSync,
   serve,
 } from 'bun';
-import { watch } from 'node:fs';
+import { lstatSync, watch } from 'node:fs';
 import { realpath, rm } from 'node:fs/promises';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 
@@ -49,6 +49,15 @@ interface DevServerState {
 }
 
 const state: DevServerState = { dirty: false, closed: false };
+
+/** 目录或文件可能已被替换，和静态扫描一样只接受普通文件。 */
+function isRegularFile(path: string) {
+  try {
+    return lstatSync(path).isFile();
+  } catch {
+    return false;
+  }
+}
 
 /** 桥接目标模块的命名空间。 */
 const CONTENT_NAMESPACE = 'phyllo-content';
@@ -265,6 +274,7 @@ export interface DevRequestState {
   routes: ReadonlyMap<string, string>;
   /** 待提供的文件。 */
   files: ReadonlyMap<string, Blob | string>;
+  staticFiles: ReadonlyMap<string, string>;
 }
 
 /**
@@ -276,6 +286,7 @@ export type DevRequestTarget =
   | { type: 'alias'; target: string }
   | { type: 'page'; url: string }
   | { type: 'file'; content: Blob }
+  | { type: 'static'; source: string }
   | { type: 'missing' };
 
 /**
@@ -316,13 +327,21 @@ export function resolveRequest(
     return { type: 'page', url: pathname };
   }
   const path = decodePath(pathname);
-  const content =
-    path === undefined ? undefined : state.files.get(path.slice(1));
 
-  if (content === undefined || typeof content === 'string') {
+  if (path === undefined) {
     return { type: 'missing' };
   }
-  return { type: 'file', content };
+  const name = path.slice(1);
+  const content = state.files.get(name);
+
+  if (content !== undefined) {
+    return typeof content === 'string'
+      ? { type: 'missing' }
+      : { type: 'file', content };
+  }
+  const source = state.staticFiles.get(name);
+
+  return source ? { type: 'static', source } : { type: 'missing' };
 }
 
 /**
@@ -411,7 +430,11 @@ async function startServer(directory: string, options: DevOptions) {
     if (state.closed) {
       return;
     }
-    const candidates = [root, ...(sources?.directories.keys() ?? [])];
+    const candidates = [
+      root,
+      ...(sources?.directories.keys() ?? []),
+      ...(sources?.staticDirectories.values() ?? []),
+    ];
 
     // 依赖目录内的主题由打包器按真实路径缓存，修改后需要重启开发服务。
     if (sources && !sources.themeRoot.split(sep).includes('node_modules')) {
@@ -438,6 +461,7 @@ async function startServer(directory: string, options: DevOptions) {
             const parts = relative(path, changed).split(sep);
             const project = sources?.project;
             const content = isContentSource(changed);
+            const isStatic = sources?.staticDirectories.values().some(dir => isWithin(dir, changed));
 
             /*
              * 生成文件与输出目录按最新解析的真实范围排除，不依赖目录名形态，
@@ -450,7 +474,7 @@ async function startServer(directory: string, options: DevOptions) {
               parts.includes('node_modules') ||
               (parts.some(part => part.startsWith('.')) && !content) ||
               (changed.endsWith('.css') &&
-                !isWithin(join(root, 'public'), changed) &&
+                !isStatic &&
                 !content)
             ) {
               return;
@@ -576,6 +600,7 @@ async function startServer(directory: string, options: DevOptions) {
       failures,
       redirects: build.redirects,
       aliases: build.aliases,
+      staticFiles: build.staticFiles,
       routes: build.routes,
       files: build.files,
     });
@@ -600,12 +625,19 @@ async function startServer(directory: string, options: DevOptions) {
       return renderPage(build, target.url);
     }
 
-    if (target.type === 'file') {
-      return new Response(target.content, {
-        headers: { 'Cache-Control': 'no-store' },
-      });
+    // 请求可能先于删除事件到达，避免把已失效的路径交给 Bun。
+    if (
+      target.type === 'missing' ||
+      (target.type === 'static' && !isRegularFile(target.source))
+    ) {
+      return new Response('Not found', { status: 404 });
     }
-    return new Response('Not found', { status: 404 });
+    return new Response(
+      target.type === 'static' ? file(target.source) : target.content,
+      {
+        headers: { 'Cache-Control': 'no-store' },
+      },
+    );
   }
 
   /**

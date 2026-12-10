@@ -8,7 +8,7 @@ import {
   resolveSync,
   write,
 } from 'bun';
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync, realpathSync, statSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 
@@ -18,6 +18,7 @@ import type { ResolvedConfig } from '../config';
 import {
   type Project,
   assertBundleInputsOutsideOutdir,
+  MissingDirectoryError,
   loadProject,
 } from '../config/project';
 import {
@@ -28,11 +29,16 @@ import {
 import { createCompiler } from '../content/compile';
 import { writeTypes } from '../content/types';
 import { resolveRedirects } from '../routing/redirects';
-import { resolveRoutes } from '../routing/routes';
+import {
+  fileUrl,
+  isReservedUrl,
+  resolveRoutes,
+  type RouteTable,
+} from '../routing/routes';
 import { type RenderRuntime, renderRedirect } from '../runtime';
 import { writeIfChanged } from '../utils/fs';
 import { importBundle } from '../utils/module';
-import { findPackageRoot, isWithin } from '../utils/path';
+import { findPackageRoot, isWithin, pathsOverlap } from '../utils/path';
 
 import { createEntrySources } from './entries';
 import { contentPlugin } from './plugin';
@@ -57,10 +63,12 @@ export interface SiteBuild {
   project: Project;
   /** 待写入或由开发服务器提供的文件。 */
   files: Map<string, Blob | string>;
+  /** 静态文件的输出路径到源文件绝对路径的映射。 */
+  staticFiles: ReadonlyMap<string, string>;
   /** 页面 URL 到输出文件名的映射。 */
-  routes: Map<string, string>;
+  routes: ReadonlyMap<string, string>;
   /** 尾斜杠和 index.html 形式的别名，指向无尾斜杠的规范路径。 */
-  aliases: Map<string, string>;
+  aliases: ReadonlyMap<string, string>;
   /** 来源地址到最终目标地址的映射。 */
   redirects: Map<string, string>;
   /** 真实目录到内容逻辑目录的映射。 */
@@ -79,6 +87,8 @@ export interface BuildSources {
   project: Project;
   /** 真实目录到内容逻辑目录的映射。 */
   directories: ReadonlyMap<string, string>;
+  /** 静态文件的输出前缀到真实源目录的映射。 */
+  staticDirectories: ReadonlyMap<string, string>;
   /** 主题入口所在的真实包目录。 */
   themeRoot: string;
 }
@@ -176,6 +186,67 @@ function resolveTheme(project: Project): string {
 }
 
 /**
+ * 解析静态文件的来源，只有默认的 public 目录可以省略。
+ * 开发服务在内容编译前监听这些目录，构建失败后仍能收到文件变化。
+ */
+function resolveStaticDirectories({ root, config, outdir, workDir }: Project) {
+  const directories = new Map<string, string>();
+
+  for (const [prefix, source] of Object.entries({
+    '/': 'public',
+    ...config.static,
+  })) {
+    const path = resolve(root, source);
+    const status = statSync(path, { throwIfNoEntry: false });
+
+    if (!status && prefix === '/') {
+      continue;
+    }
+
+    if (!status?.isDirectory()) {
+      throw new MissingDirectoryError('Static', path);
+    }
+    const directory = realpathSync(path);
+
+    if (pathsOverlap(directory, outdir) || pathsOverlap(directory, workDir)) {
+      throw new Error(
+        `Static directory must not overlap outdir or .phyllo: ${directory}`,
+      );
+    }
+    directories.set(decodeURIComponent(prefix).slice(1), directory);
+  }
+  return directories;
+}
+
+/** 扫描静态目录，检查文件与页面、重定向和其他静态文件的冲突。 */
+export async function collectStaticFiles(
+  staticDirectories: ReadonlyMap<string, string>,
+  { routes, aliases }: RouteTable,
+) {
+  const files = new Map<string, string>();
+
+  for (const [prefix, cwd] of staticDirectories) {
+    for await (const path of new Glob('**/*').scan({ cwd, dot: true })) {
+      const source = join(cwd, path);
+      const target = prefix + path;
+      const url = fileUrl(target);
+
+      if (
+        isReservedUrl(url) ||
+        routes.has(url) ||
+        aliases.has(url) ||
+        files.has(target)
+      ) {
+        throw new Error(`Static file conflicts at ${url}: ${source}`);
+      }
+      files.set(target, source);
+    }
+  }
+
+  return files;
+}
+
+/**
  * 编译内容、打包主题并生成待写入的站点构建结果。
  *
  * @param directory - 站点根目录，默认为当前目录。
@@ -222,17 +293,20 @@ export async function createBuild(
     }
   }
 
-  options.onSources?.({ project, directories, themeRoot });
+  const staticDirectories = resolveStaticDirectories(project);
+
+  options.onSources?.({ project, directories, staticDirectories, themeRoot });
 
   const index = await indexContent(project, compile, scanned);
   const redirects = resolveRedirects(
     project.config.redirects,
     new Set(index.pages.map(page => page.url)),
   );
-  const { routes, aliases } = resolveRoutes(
+  const table = resolveRoutes(
     index.pages.map(page => page.url),
     redirects.keys(),
   );
+  const staticFiles = await collectStaticFiles(staticDirectories, table);
 
   await writeTypes(project, index.paths);
 
@@ -372,7 +446,7 @@ export async function createBuild(
   const { render } = await importBundle<RenderRuntime>(serverEntry);
 
   if (!development) {
-    for (const [url, filename] of routes) {
+    for (const [url, filename] of table.routes) {
       const destination = redirects.get(url);
 
       if (destination !== undefined) {
@@ -383,28 +457,12 @@ export async function createBuild(
       files.set(filename, await render(url, resources));
     }
   }
-  const publicDir = join(project.root, 'public');
 
-  if (existsSync(publicDir)) {
-    for await (const path of new Glob('**/*').scan({
-      cwd: publicDir,
-      dot: true,
-      onlyFiles: true,
-      throwErrorOnBrokenSymlink: true,
-    })) {
-      if (path.startsWith('_phyllo/') || files.has(path)) {
-        throw new Error(`Public file conflicts with a generated file: ${path}`);
-      }
-      const source = file(join(publicDir, path));
-
-      files.set(path, source);
-    }
-  }
   return {
+    ...table,
     project,
     files,
-    routes,
-    aliases,
+    staticFiles,
     redirects,
     render,
     compile,
@@ -498,6 +556,9 @@ export async function assertOutputFilesystem(
 export async function build(directory = '.'): Promise<BuildResult> {
   const result = await createBuild(directory);
   const outdir = result.project.outdir;
+  for (const [path, source] of result.staticFiles) {
+    result.files.set(path, file(source));
+  }
   const paths = [...result.files.keys()];
 
   // 先校验全部目标，失败时不清理已有的输出目录。
