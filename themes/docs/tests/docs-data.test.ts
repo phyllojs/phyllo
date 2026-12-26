@@ -256,25 +256,87 @@ test('导航与面包屑', () => {
   });
 
   const [section] = data.sections;
-  const [, install] = data.pages;
   const [guide, github] = data.nav;
 
   expect(data.activeNav?.label).toBe('指南');
   expect(data.breadcrumbs).toEqual(['开始']);
+  expect(data.previous?.href).toBe('/zh/guide');
+  expect(data.next).toBeUndefined();
   expect(data.sections).toHaveLength(1);
   expect(section?.label).toBe('开始');
 
-  expect(data.pages.map(article => article.href)).toEqual([
-    '/zh/guide',
-    '/zh/guide/install',
+  expect(section?.items).toMatchObject([
+    { href: '/zh/guide', label: '介绍' },
+    { href: '/zh/guide/install', label: '安装' },
   ]);
-  expect(install?.label).toBe('安装');
   expect(guide).toMatchObject({ label: '指南', href: '/zh/guide' });
 
   expect(github).toMatchObject({
     label: 'GitHub',
     href: 'https://github.com/phyllojs/phyllo',
   });
+
+  const first = resolveDocs({
+    site: {},
+    page: currentPage('/zh/guide'),
+    pages,
+  });
+
+  expect(first.previous).toBeUndefined();
+  expect(first.next?.label).toBe('安装');
+});
+
+test('首页按所属章节显示侧栏', () => {
+  const home = contentPage('/', '概览', {
+    layout: 'doc',
+    nav: [
+      {
+        label: '指南',
+        sidebar: [{ label: '入门', items: [{ href: '/guide' }] }],
+      },
+      {
+        label: '参考',
+        sidebar: [
+          { label: '配置', items: [{ href: '/' }, { href: '/config' }] },
+        ],
+      },
+    ],
+  });
+  const data = resolveDocs({
+    site: {},
+    page: home,
+    pages: [
+      home,
+      contentPage('/guide', '指南'),
+      contentPage('/config', '配置'),
+    ],
+  });
+  const [section] = data.sections;
+
+  expect(data.firstPage).toBe('/guide');
+  expect(data.activeNav?.label).toBe('参考');
+  expect(section?.label).toBe('配置');
+  expect(data.breadcrumbs).toEqual(['配置']);
+  expect(data.next?.href).toBe('/config');
+});
+
+test('侧栏跟随文章标题更新', () => {
+  const home = contentPage('/', 'Home', {
+    nav: [
+      {
+        label: '指南',
+        sidebar: [{ label: '开始', items: [{ href: '/install' }] }],
+      },
+    ],
+  });
+
+  for (const title of ['安装', '安装与配置']) {
+    const page = contentPage('/install', title);
+    const data = resolveDocs({ site: {}, page, pages: [home, page] });
+    const [section] = data.sections;
+
+    expect(section?.items).toMatchObject([{ href: '/install', label: title }]);
+  }
 });
 
 test('导航校验', () => {

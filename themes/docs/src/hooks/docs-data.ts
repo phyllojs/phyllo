@@ -229,235 +229,21 @@ function hasLabel(value: unknown): value is string {
 /** 语言标签的排序规则。 */
 const LANGUAGE_ORDER = new Intl.Collator('en');
 
-/**
- * 解析文档主题所需的站点、导航、语言与搜索数据。
- *
- * @param input - 站点上下文数据。
- * @returns 主题布局使用的数据集合。
- * @throws 站点或页面数据不合法时抛出错误。
- */
-export function resolveDocs(input: DocsInput) {
-  const { site: root, page, pages: allPages } = input;
-  const frontmatter = page.frontmatter as DocsFrontmatter;
-  const shared = (allPages.find(article => article.url === '/')?.frontmatter ??
-    {}) as DocsFrontmatter;
-
-  if (
-    shared.locales !== undefined &&
-    (!shared.locales ||
-      typeof shared.locales !== 'object' ||
-      Array.isArray(shared.locales))
-  ) {
-    throw new Error(
-      'locales must map URL prefixes to lang and label in content/index.mdx.',
-    );
+function validateHref(href: string) {
+  // 导航与图标链接只校验地址形式，重定向与公共文件不在内容页面集合中。
+  if (!/^(?:\/(?!\/)|[a-z][a-z\d+.-]*:|#|\/\/)/i.test(href)) {
+    throw new Error(`Link must be an absolute path or URL: ${href}`);
   }
-  const seen = new Set<string>();
-  const locales = Object.entries(shared.locales ?? {}).map(
-    ([prefix, value]) => {
-      if (
-        !/^\/(?:[^/?#]+\/)+$/.test(prefix) ||
-        prefix
-          .split('/')
-          .slice(1, -1)
-          .some(segment => {
-            try {
-              const decoded = decodeURIComponent(segment);
+}
 
-              return (
-                decoded === '.' ||
-                decoded === '..' ||
-                /[/\\]/.test(decoded) ||
-                [...decoded].some(character => character.charCodeAt(0) < 32) ||
-                encodeURIComponent(decoded) !== segment
-              );
-            } catch {
-              return true;
-            }
-          })
-      ) {
-        throw new Error(
-          `Invalid locale prefix: ${prefix}. Use an encoded /directory/ prefix.`,
-        );
-      }
-
-      if (!value || !hasLabel(value.lang) || !hasLabel(value.label)) {
-        throw new Error(`Locale ${prefix} requires lang and label.`);
-      }
-      const lang = new Intl.Locale(value.lang).toString();
-
-      if (seen.has(lang)) {
-        throw new Error(`Duplicate locale language: ${lang}.`);
-      }
-      seen.add(lang);
-
-      return { lang, label: value.label, url: prefix.slice(0, -1) };
-    },
-  );
-
-  for (const locale of locales) {
-    const parent = locales.find(
-      candidate => candidate !== locale && within(locale.url, candidate.url),
-    );
-
-    if (parent) {
-      throw new Error(
-        `Locale ranges cannot overlap: ${parent.url}/ and ${locale.url}/.`,
-      );
-    }
-  }
-  const currentLocale = locales.find(locale => within(page.url, locale.url));
-  const home = currentLocale?.url ?? '/';
-  const homeData = allPages.find(
-    article =>
-      article.url === home && /(^|\/)index\.mdx?$/.test(article.filePath),
-  );
-  const homeNav = (homeData?.frontmatter as DocsFrontmatter | undefined)?.nav;
-  const site: DocsSite = {
-    ...root,
-    logo: shared.logo,
-    links: shared.links,
-    // 仅缺省时继承公共导航，显式 null 交给数组校验报错。
-    nav: homeNav === undefined ? shared.nav : homeNav,
-  };
-  const lang = currentLocale?.lang ?? root.lang;
-  const code = lang ? new Intl.Locale(lang).language : 'en';
-  const text = UI_TEXT[code as keyof typeof UI_TEXT] ?? UI_TEXT.en;
-  const isHome = page.url === '/' || page.url === homeData?.url;
-  const layout =
-    frontmatter.layout === undefined
-      ? isHome
-        ? 'home'
-        : 'doc'
-      : frontmatter.layout;
-
-  if (layout !== false && !['home', 'doc', 'page'].includes(layout)) {
-    throw new Error(`Invalid layout for ${page.url}: ${layout}`);
-  }
-  const { hero, features } = frontmatter;
-
-  if (
-    hero !== undefined &&
-    (!hero || typeof hero !== 'object' || Array.isArray(hero))
-  ) {
-    throw new Error(
-      'hero must be an object with title, description, image or actions.',
-    );
-  }
-
-  if (hero?.title !== undefined && typeof hero.title !== 'string') {
-    throw new Error('hero.title must be a string.');
-  }
-
-  if (hero?.description !== undefined && typeof hero.description !== 'string') {
-    throw new Error('hero.description must be a string.');
-  }
-
-  if (
-    hero?.image !== undefined &&
-    (!hero.image ||
-      typeof hero.image.src !== 'string' ||
-      typeof hero.image.alt !== 'string')
-  ) {
-    throw new Error('hero.image requires src and alt.');
-  }
-
-  if (
-    hero?.actions !== undefined &&
-    (!Array.isArray(hero.actions) ||
-      hero.actions.some(
-        action =>
-          !action ||
-          typeof action.label !== 'string' ||
-          !action.label.trim() ||
-          typeof action.href !== 'string' ||
-          !action.href.trim(),
-      ))
-  ) {
-    throw new Error('hero.actions requires links with label and href.');
-  }
-
-  if (
-    features !== undefined &&
-    (!Array.isArray(features) ||
-      features.some(
-        feature =>
-          !feature ||
-          typeof feature.title !== 'string' ||
-          !feature.title.trim() ||
-          typeof feature.description !== 'string',
-      ))
-  ) {
-    throw new Error(
-      'features must be an array of entries with title and description.',
-    );
-  }
-  const languages = locales
-    .map(locale => {
-      const url =
-        isHome || !currentLocale
-          ? locale.url
-          : `${locale.url}${page.url.slice(home.length)}`;
-
-      return {
-        lang: locale.lang,
-        label: locale.label,
-        current: locale === currentLocale,
-        url: allPages.some(article => article.url === url) ? url : undefined,
-      };
-    })
-    .sort(
-      (a, b) =>
-        LANGUAGE_ORDER.compare(a.label, b.label) ||
-        LANGUAGE_ORDER.compare(a.lang, b.lang),
-    );
-
-  if (site.logo !== undefined && !hasLabel(site.logo)) {
-    throw new Error('logo must be an image URL.');
-  }
-  const search =
-    shared.search === undefined
-      ? root.search
-        ? { provider: 'local' as const }
-        : false
-      : shared.search;
-
-  if (search !== false) {
-    if (!search || !['local', 'algolia'].includes(search.provider)) {
-      throw new Error('search.provider must be local or algolia.');
-    }
-
-    if (search.provider === 'local' && !root.search) {
-      throw new Error(
-        'Local search requires search: true in phyllo.config.ts.',
-      );
-    }
-
-    if (
-      search.provider === 'algolia' &&
-      (!search.options ||
-        !['appId', 'apiKey', 'indexName'].every(key =>
-          hasLabel(search.options[key as keyof AlgoliaOptions]),
-        ))
-    ) {
-      throw new Error(
-        'Algolia search requires appId, apiKey and indexName in search.options.',
-      );
-    }
-  }
-
-  if (site.nav !== undefined && !Array.isArray(site.nav)) {
+/** 为一份导航建立侧栏和文章位置索引。 */
+function resolveNavigation(
+  articlesByUrl: ReadonlyMap<string, ContentPage>,
+  items: NavItem[] = [],
+) {
+  if (!Array.isArray(items)) {
     throw new Error('nav must be an array of sections, links or dropdowns.');
   }
-  const validateHref = (href: string) => {
-    // 导航与图标链接只校验地址形式，重定向与公共文件不在内容页面集合中。
-    if (!/^(?:\/(?!\/)|[a-z][a-z\d+.-]*:|#|\/\/)/i.test(href)) {
-      throw new Error(`Link must be an absolute path or URL: ${href}`);
-    }
-  };
-  const articlesByUrl = new Map(
-    allPages.map(article => [article.url, article]),
-  );
   const resolveEntry = (entry: NavSection | NavLink) => {
     if (!entry || !hasLabel(entry.label) || 'items' in entry) {
       throw new Error('Nav entries require label and either href or sidebar.');
@@ -533,7 +319,7 @@ export function resolveDocs(input: DocsInput) {
 
     return { label: entry.label, href: firstPage!.href, sidebar, pages };
   };
-  const nav = (site.nav ?? []).map(entry => {
+  const nav = items.map(entry => {
     if (entry?.items === undefined) {
       return resolveEntry(entry);
     }
@@ -554,21 +340,125 @@ export function resolveDocs(input: DocsInput) {
   const entries = nav.flatMap(entry =>
     'items' in entry ? entry.items : [entry],
   );
-  const owners = new Map<string, (typeof entries)[number]>();
+  const owners = new Map<
+    string,
+    {
+      chapter: (typeof entries)[number];
+      groups: string[];
+      previous?: SidebarArticle;
+      next?: SidebarArticle;
+    }
+  >();
 
   for (const chapter of entries) {
-    for (const article of chapter.pages ?? []) {
+    chapter.pages?.forEach((article, index, pages) => {
       if (owners.has(article.href)) {
         throw new Error(`Duplicate navigation article: ${article.href}`);
       }
-      owners.set(article.href, chapter);
+      owners.set(article.href, {
+        chapter,
+        groups: article.groups,
+        previous: pages[index - 1],
+        next: pages[index + 1],
+      });
+    });
+  }
+  const [firstPage] = owners.keys();
+
+  return { nav, entries, owners, firstPage };
+}
+
+/** 同一批页面共用索引，热更新替换页面列表后自动使用新索引。 */
+const pageIndexes = new WeakMap<
+  readonly ContentPage[],
+  ReturnType<typeof indexDocs>
+>();
+
+function indexDocs(pages: readonly ContentPage[]) {
+  const articlesByUrl = new Map(pages.map(article => [article.url, article]));
+  const shared = (articlesByUrl.get('/')?.frontmatter ?? {}) as DocsFrontmatter;
+
+  if (
+    shared.locales !== undefined &&
+    (!shared.locales ||
+      typeof shared.locales !== 'object' ||
+      Array.isArray(shared.locales))
+  ) {
+    throw new Error(
+      'locales must map URL prefixes to lang and label in content/index.mdx.',
+    );
+  }
+  const seen = new Set<string>();
+  const locales = Object.entries(shared.locales ?? {}).map(
+    ([prefix, value]) => {
+      if (
+        !/^\/(?:[^/?#]+\/)+$/.test(prefix) ||
+        prefix
+          .split('/')
+          .slice(1, -1)
+          .some(segment => {
+            try {
+              const decoded = decodeURIComponent(segment);
+
+              return (
+                decoded === '.' ||
+                decoded === '..' ||
+                /[/\\]/.test(decoded) ||
+                [...decoded].some(character => character.charCodeAt(0) < 32) ||
+                encodeURIComponent(decoded) !== segment
+              );
+            } catch {
+              return true;
+            }
+          })
+      ) {
+        throw new Error(
+          `Invalid locale prefix: ${prefix}. Use an encoded /directory/ prefix.`,
+        );
+      }
+
+      if (!value || !hasLabel(value.lang) || !hasLabel(value.label)) {
+        throw new Error(`Locale ${prefix} requires lang and label.`);
+      }
+      const lang = new Intl.Locale(value.lang).toString();
+
+      if (seen.has(lang)) {
+        throw new Error(`Duplicate locale language: ${lang}.`);
+      }
+      seen.add(lang);
+
+      const url = prefix.slice(0, -1);
+      const home = articlesByUrl.get(url);
+
+      return { lang, label: value.label, url, home };
+    },
+  );
+
+  for (const locale of locales) {
+    const parent = locales.find(
+      candidate => candidate !== locale && within(locale.url, candidate.url),
+    );
+
+    if (parent) {
+      throw new Error(
+        `Locale ranges cannot overlap: ${parent.url}/ and ${locale.url}/.`,
+      );
     }
   }
+  locales.sort(
+    (a, b) =>
+      LANGUAGE_ORDER.compare(a.label, b.label) ||
+      LANGUAGE_ORDER.compare(a.lang, b.lang),
+  );
 
-  if (site.links !== undefined && !Array.isArray(site.links)) {
+  if (shared.logo !== undefined && !hasLabel(shared.logo)) {
+    throw new Error('logo must be an image URL.');
+  }
+
+  if (shared.links !== undefined && !Array.isArray(shared.links)) {
     throw new Error('links must be an array of links with icon and href.');
   }
-  site.links?.forEach(link => {
+  shared.links?.forEach(link => {
     if (
       !link ||
       !hasLabel(link.icon) ||
@@ -584,10 +474,173 @@ export function resolveDocs(input: DocsInput) {
     validateHref(link.href);
   });
 
-  const chapter = owners.get(page.url);
-  const activeNav = chapter ?? entries.find(entry => entry.href === page.url);
-  const section = isHome ? entries.find(entry => entry.sidebar) : chapter;
-  const pages = section?.pages ?? [];
+  // 继承同一份导航的语言共用侧栏，浏览器只解析当前页面用到的导航。
+  const navigation = new Map<
+    NavItem[] | undefined,
+    ReturnType<typeof resolveNavigation>
+  >();
+
+  const index = {
+    articlesByUrl,
+    shared,
+    locales,
+    getNavigation(items: NavItem[] | undefined) {
+      const cached = navigation.get(items);
+
+      if (cached) {
+        return cached;
+      }
+      const result = resolveNavigation(articlesByUrl, items);
+
+      navigation.set(items, result);
+
+      return result;
+    },
+  };
+
+  pageIndexes.set(pages, index);
+
+  return index;
+}
+
+/**
+ * 解析文档主题所需的站点、导航、语言与搜索数据。
+ *
+ * @param input - 站点上下文数据。
+ * @returns 主题布局使用的数据集合。
+ * @throws 站点或页面数据不合法时抛出错误。
+ */
+export function resolveDocs(input: DocsInput) {
+  const { site: root, page, pages: allPages } = input;
+  const { articlesByUrl, shared, locales, getNavigation } =
+    pageIndexes.get(allPages) ?? indexDocs(allPages);
+  const frontmatter = page.frontmatter as DocsFrontmatter;
+  const currentLocale = locales.find(locale => within(page.url, locale.url));
+  const home = currentLocale?.url ?? '/';
+  const homeNav = (
+    currentLocale?.home?.frontmatter as DocsFrontmatter | undefined
+  )?.nav;
+  const site: DocsSite = {
+    ...root,
+    logo: shared.logo,
+    links: shared.links,
+    // 仅缺省时继承公共导航，显式 null 交给数组校验报错。
+    nav: homeNav === undefined ? shared.nav : homeNav,
+  };
+  const lang = currentLocale?.lang ?? root.lang;
+  const code = lang ? new Intl.Locale(lang).language : 'en';
+  const text = UI_TEXT[code as keyof typeof UI_TEXT] ?? UI_TEXT.en;
+  const isHome = page.url === home;
+  const layout =
+    frontmatter.layout === undefined
+      ? isHome
+        ? 'home'
+        : 'doc'
+      : frontmatter.layout;
+
+  if (layout !== false && !['home', 'doc', 'page'].includes(layout)) {
+    throw new Error(`Invalid layout for ${page.url}: ${layout}`);
+  }
+  const { hero, features } = frontmatter;
+
+  if (
+    hero !== undefined &&
+    (!hero || typeof hero !== 'object' || Array.isArray(hero))
+  ) {
+    throw new Error(
+      'hero must be an object with title, description, image or actions.',
+    );
+  }
+
+  if (hero?.title !== undefined && typeof hero.title !== 'string') {
+    throw new Error('hero.title must be a string.');
+  }
+
+  if (hero?.description !== undefined && typeof hero.description !== 'string') {
+    throw new Error('hero.description must be a string.');
+  }
+
+  if (
+    hero?.image !== undefined &&
+    (!hero.image ||
+      typeof hero.image.src !== 'string' ||
+      typeof hero.image.alt !== 'string')
+  ) {
+    throw new Error('hero.image requires src and alt.');
+  }
+
+  if (
+    hero?.actions !== undefined &&
+    (!Array.isArray(hero.actions) ||
+      hero.actions.some(
+        action =>
+          !action ||
+          typeof action.label !== 'string' ||
+          !action.label.trim() ||
+          typeof action.href !== 'string' ||
+          !action.href.trim(),
+      ))
+  ) {
+    throw new Error('hero.actions requires links with label and href.');
+  }
+
+  if (
+    features !== undefined &&
+    (!Array.isArray(features) ||
+      features.some(
+        feature =>
+          !feature ||
+          typeof feature.title !== 'string' ||
+          !feature.title.trim() ||
+          typeof feature.description !== 'string',
+      ))
+  ) {
+    throw new Error(
+      'features must be an array of entries with title and description.',
+    );
+  }
+  const suffix = currentLocale ? page.url.slice(currentLocale.url.length) : '';
+  const languages = locales.map(locale => ({
+    lang: locale.lang,
+    label: locale.label,
+    current: locale === currentLocale,
+    url: articlesByUrl.get(locale.url + suffix)?.url,
+  }));
+  const search =
+    shared.search === undefined
+      ? root.search
+        ? { provider: 'local' as const }
+        : false
+      : shared.search;
+
+  if (search !== false) {
+    if (!search || !['local', 'algolia'].includes(search.provider)) {
+      throw new Error('search.provider must be local or algolia.');
+    }
+
+    if (search.provider === 'local' && !root.search) {
+      throw new Error(
+        'Local search requires search: true in phyllo.config.ts.',
+      );
+    }
+
+    if (
+      search.provider === 'algolia' &&
+      (!search.options ||
+        !['appId', 'apiKey', 'indexName'].every(key =>
+          hasLabel(search.options[key as keyof AlgoliaOptions]),
+        ))
+    ) {
+      throw new Error(
+        'Algolia search requires appId, apiKey and indexName in search.options.',
+      );
+    }
+  }
+
+  const { nav, entries, owners, firstPage } = getNavigation(site.nav);
+  const owner = owners.get(page.url);
+  const activeNav =
+    owner?.chapter ?? entries.find(entry => entry.href === page.url);
 
   return {
     site,
@@ -598,15 +651,17 @@ export function resolveDocs(input: DocsInput) {
     lang,
     text,
     isHome,
-    pages,
-    breadcrumbs:
-      pages.find(article => article.href === page.url)?.groups ??
-      (activeNav ? [activeNav.label] : []),
+    firstPage,
+    previous: owner?.previous,
+    next: owner?.next,
+    breadcrumbs: owner?.groups ?? (activeNav ? [activeNav.label] : []),
     nav,
     activeNav,
-    sections: section?.sidebar ?? [],
+    sections: owner?.chapter.sidebar ?? [],
     home,
-    searchDirectory: currentLocale ? decodeURIComponent(home.slice(1)) : '',
+    searchDirectory: currentLocale
+      ? decodeURIComponent(currentLocale.url.slice(1))
+      : '',
     search,
   };
 }

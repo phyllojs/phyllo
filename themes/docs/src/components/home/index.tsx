@@ -11,14 +11,13 @@ import './style.css';
  * 首页 Hero 区块，内容来自首页 frontmatter，缺省回退到站点信息。
  */
 export function Hero({ children }: { children?: ReactNode }) {
-  const { site, frontmatter, text, pages } = useDocs();
+  const { site, frontmatter, text, firstPage } = useDocs();
   const hero = frontmatter.hero;
-  const [firstPage] = pages;
   const title = hero?.title ?? site.title ?? text.docs;
   const description = hero?.description ?? site.description;
   const actions =
     hero?.actions ??
-    (firstPage ? [{ label: text.start, href: firstPage.href }] : []);
+    (firstPage ? [{ label: text.start, href: firstPage }] : []);
   const content = Children.toArray(children);
   const image = hero?.image;
   const visual = content.length

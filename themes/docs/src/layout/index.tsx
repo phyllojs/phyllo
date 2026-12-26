@@ -28,8 +28,8 @@ export default function Layout({ children }: LayoutProps) {
     page: usePage(),
     pages: usePages(),
   });
-  const { page, frontmatter, layout, lang, pages, text } = docs;
-  const hasSidebar = layout === 'doc' && pages.length > 0;
+  const { page, frontmatter, layout, lang, sections, text } = docs;
+  const hasSidebar = layout === 'doc' && sections.length > 0;
 
   if (page.url === '/' && frontmatter.locales !== undefined) {
     return null;

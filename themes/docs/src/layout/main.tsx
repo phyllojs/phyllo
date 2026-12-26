@@ -8,10 +8,7 @@ import { useDocs } from '../hooks/use-docs';
  * 正文区域：按布局输出文档正文、面包屑与上下篇导航。
  */
 export function Main({ children }: { children?: ReactNode }) {
-  const { layout, page, home, pages, breadcrumbs, text } = useDocs();
-  const currentIndex = pages.findIndex(article => article.href === page.url);
-  const previous = pages[currentIndex - 1];
-  const next = currentIndex < 0 ? undefined : pages[currentIndex + 1];
+  const { layout, page, home, previous, next, breadcrumbs, text } = useDocs();
 
   return (
     <main
