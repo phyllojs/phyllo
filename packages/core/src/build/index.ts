@@ -1,7 +1,4 @@
 import {
-  type BuildConfig,
-  type BuildMetafile,
-  build as bundle,
   file,
   Glob,
   resolveSync,
@@ -9,7 +6,7 @@ import {
 } from 'bun';
 import { existsSync, realpathSync, statSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 
 import { type Resources, searchIndexPath } from 'phyllo';
 
@@ -34,7 +31,7 @@ import {
   type RouteTable,
 } from '../routing/routes';
 import { type RenderRuntime, renderRedirect } from '../runtime';
-import { importBundle } from '../utils/module';
+import { bundle, importBundle } from '../utils/module';
 import { findPackageRoot, isWithin, pathsOverlap } from '../utils/path';
 
 import { writeEntries } from './entries';
@@ -122,21 +119,6 @@ function configSignature(config: Project['config']): string | undefined {
     return undefined;
   }
   return JSON.stringify({ ...rest, markdown: options });
-}
-
-/**
- * 把打包元数据的输入路径转换为绝对路径。
- *
- * 元数据键以打包时的工作目录为基准；用户代码可能在打包与校验之间改变工作目录，
- * 因此必须在打包返回后立即转换。
- *
- * @param metafile - 打包元数据。
- * @returns 输入文件的绝对路径列表。
- */
-function bundleInputPaths(metafile: BuildMetafile | undefined) {
-  return Object.keys(metafile?.inputs ?? {}).map(input =>
-    isAbsolute(input) ? input : resolve(input),
-  );
 }
 
 /**
@@ -308,41 +290,7 @@ export async function createBuild(
   await writeTypes(project, index.paths);
 
   const { client, server } = await writeEntries(project, index, entryDir);
-
-  const buildOptions: Partial<BuildConfig> = {
-    format: 'esm',
-    jsx: { runtime: 'automatic', importSource: 'react' },
-    metafile: true,
-    publicPath: '/_phyllo/',
-    naming: '[name]-[hash].[ext]',
-    define: {
-      'process.env.NODE_ENV': JSON.stringify(development ? 'development' : 'production'),
-    },
-  };
   const files = new Map<string, Blob | string>();
-  const browserBundle = development
-    ? undefined
-    : await bundle({
-        ...buildOptions,
-        entrypoints: [client],
-        target: 'browser',
-        splitting: true,
-        minify: true,
-        plugins: [contentPlugin({ project, compile, files, directories })],
-      });
-
-  if (browserBundle && !browserBundle.success) {
-    throw new AggregateError(
-      browserBundle.logs,
-      'Failed to build the theme and browser code.',
-    );
-  }
-
-  if (browserBundle) {
-    const inputs = bundleInputPaths(browserBundle.metafile);
-
-    await assertBundleInputsOutsideOutdir(project.outdir, inputs);
-  }
 
   if (project.config.search) {
     files.set(
@@ -363,54 +311,79 @@ export async function createBuild(
       ),
     );
   }
-  const resources: Resources = { styles: [], scripts: [], head: project.head };
+  const loader = { project, compile, files, directories };
+  const assetDir = '_phyllo/';
+  const buildOptions = {
+    publicPath: `/${assetDir}`,
+    naming: '[name]-[hash].[ext]',
+    plugins: [contentPlugin(loader)],
+    define: {
+      'process.env.NODE_ENV': JSON.stringify(
+        development ? 'development' : 'production',
+      ),
+    },
+  };
+  // 浏览器条件导出可能引入独立的正文和图片，开发时也需要两端的实际依赖。
+  const bundles = [
+    bundle({
+      ...buildOptions,
+      entrypoints: [client],
+      target: 'browser',
+      splitting: true,
+      minify: !development,
+    }),
+    bundle({
+      ...buildOptions,
+      entrypoints: [server],
+      target: 'bun',
+      // 普通样式只在浏览器打包，CSS Modules 的类名参与服务端渲染。
+      loader: { '.css': 'empty', '.module.css': 'css' },
+    }),
+  ] as const;
+  const [browserBundle, serverBundle] = await Promise.all(bundles).catch(
+    async error => {
+      // 一端失败时，另一端的正文插件可能仍在导入模块。
+      await Promise.allSettled(bundles);
 
-  for (const output of browserBundle?.outputs ?? []) {
-    const path = `_phyllo/${basename(output.path)}`;
-
-    files.set(path, output);
-
-    if (output.path.endsWith('.css')) {
-      resources.styles.push(`/${path}`);
-    } else if (output.kind === 'entry-point' && output.path.endsWith('.js')) {
-      resources.scripts.push(`/${path}`);
-    }
-  }
-  const serverBundle = await bundle({
-    ...buildOptions,
-    entrypoints: [server],
-    target: 'bun',
-    plugins: [
-      contentPlugin({ project, compile, files, directories, server: true }),
-    ],
-  });
-
-  if (!serverBundle.success) {
-    throw new AggregateError(
-      serverBundle.logs,
-      'Failed to build static rendering code.',
-    );
-  }
-  await assertBundleInputsOutsideOutdir(
-    project.outdir,
-    bundleInputPaths(serverBundle.metafile),
+      throw error;
+    },
   );
+
+  const inputs = new Set([
+    ...serverBundle.inputs,
+    ...browserBundle.inputs,
+  ]);
+  await assertBundleInputsOutsideOutdir(project.outdir, inputs);
 
   for (const output of serverBundle.outputs) {
-    if (output.kind === 'asset') {
-      files.set(`_phyllo/${basename(output.path)}`, output);
+    if (output.loader === 'file') {
+      files.set(assetDir + basename(output.path), output);
     }
   }
-  const serverEntry = serverBundle.outputs.find(
-    output => output.kind === 'entry-point',
-  );
-
-  if (!serverEntry) {
-    throw new Error('Static rendering code did not produce an entry point.');
-  }
-  const { render } = await importBundle<RenderRuntime>(serverEntry);
+  const { render } = await importBundle<RenderRuntime>(serverBundle.entry);
 
   if (!development) {
+    const { entry, cssBundle, outputs } = browserBundle;
+    const style = cssBundle && basename(cssBundle);
+
+    // 入口样式已包含动态导入的页面样式，独立文件按原样发布。
+    for (const output of outputs) {
+      const name = basename(output.path);
+
+      if (
+        output.kind !== 'asset' ||
+        output.loader === 'file' ||
+        name === style
+      ) {
+        files.set(assetDir + name, output);
+      }
+    }
+    const resources: Resources = {
+      styles: style ? [buildOptions.publicPath + style] : [],
+      scripts: [buildOptions.publicPath + basename(entry.path)],
+      head: project.head,
+    };
+
     for (const [url, filename] of table.routes) {
       const destination = redirects.get(url);
 

@@ -33,8 +33,6 @@ export interface ContentPluginOptions {
   files: Map<string, Blob | string>;
   /** 真实目录到内容逻辑目录的映射，省略时内容模块按真实路径编译。 */
   directories?: ReadonlyMap<string, string>;
-  /** 服务端打包时把样式表替换为空模块。 */
-  server?: boolean;
 }
 
 /**
@@ -64,12 +62,6 @@ export function contentPlugin(options: ContentPluginOptions): BunPlugin {
         ).code,
         loader: 'jsx',
       }));
-      if (options.server) {
-        build.onLoad({ filter: /\.css$/ }, () => ({
-          contents: 'export default {};',
-          loader: 'js',
-        }));
-      }
 
       build.onResolve({ filter: ASSET_MODULE }, args => {
         const path = resolveAsset(args);
