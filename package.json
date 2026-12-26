@@ -31,7 +31,7 @@
     "@commitlint/config-conventional": "^21.2.3",
     "@commitlint/types": "^21.2.0",
     "@eslint/js": "^10.0.1",
-    "@types/bun": "^1.4.3",
+    "@types/bun": "^1.5.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "eslint": "^10.12.0",
@@ -46,12 +46,12 @@
   "devEngines": {
     "runtime": {
       "name": "bun",
-      "version": ">=1.4.0",
+      "version": ">=1.5.0",
       "onFail": "warn"
     },
     "packageManager": {
       "name": "bun",
-      "version": ">=1.4.0",
+      "version": ">=1.5.0",
       "onFail": "warn"
     }
   }

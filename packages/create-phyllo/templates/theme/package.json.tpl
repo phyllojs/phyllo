@@ -12,7 +12,7 @@
     "react": "^19.3.0"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.0",
+    "@types/bun": "^1.5.0",
     "@types/react": "^19.2.0",
     "typescript": "^6.0.3"
   },
