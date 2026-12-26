@@ -23,9 +23,11 @@
     "src"
   ],
   "dependencies": {
-    "@phyllo/core": "workspace:*",
     "create-phyllo": "workspace:*",
     "rebake": "^0.1.0"
+  },
+  "devDependencies": {
+    "@phyllo/core": "workspace:*"
   },
   "devEngines": {
     "runtime": {

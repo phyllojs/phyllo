@@ -1,6 +1,8 @@
 import { executeCommand } from 'create-phyllo';
 import { Command, Option } from 'rebake';
 
+import { enterSite } from '../core';
+
 /**
  * phyllo dev 命令。
  */
@@ -20,15 +22,15 @@ export class DevCommand {
    * @param directory - 站点根目录，默认为当前目录。
    * @param extraArguments - Rebake 传入的多余参数。
    */
-  public constructor(directory = '.', ...extraArguments: string[]) {
+  public constructor(directory?: string, ...extraArguments: string[]) {
     executeCommand(async () => {
       const port = Number(DevCommand.port);
 
       if (!/^\d+$/.test(DevCommand.port) || port > 65535) {
         throw new Error('Port must be an integer between 0 and 65535.');
       }
-      const { dev } = await import('@phyllo/core');
-      const instance = await dev(directory, {
+      const { dev } = await enterSite(directory);
+      const instance = await dev('.', {
         port,
         hostname: DevCommand.host,
       });
