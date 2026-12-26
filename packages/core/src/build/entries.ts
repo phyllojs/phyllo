@@ -1,39 +1,12 @@
+import { join, relative, sep } from 'node:path';
+
 import { file } from 'bun';
-import { join } from 'node:path';
+import { searchIndexPath } from 'phyllo';
+import type { AppContext } from 'phyllo/render';
 
-import type { ContentPage, PageData, SiteData } from 'phyllo';
-
-/**
- * 生成入口模块的输入。
- */
-export interface EntrySourcesOptions {
-  /** 主题包说明符，由打包器按构建目标解析入口。 */
-  theme: string;
-  /** 站点级信息。 */
-  site: SiteData;
-  /** 全部内容页面。 */
-  pages: ContentPage[];
-  /** 没有首页源文件时的虚拟首页。 */
-  home?: PageData;
-  /** 内容目录的绝对路径。 */
-  content: string;
-  /** 头部配置版本，开发模式用它判断是否需要整页刷新。 */
-  configVersion: string;
-  /** 是否生成开发模式入口。 */
-  development: boolean;
-}
-
-/**
- * 三个入口模块的源码。
- */
-export interface EntrySources {
-  /** app.ts 源码。 */
-  app: string;
-  /** client.ts 源码。 */
-  client: string;
-  /** server.ts 源码。 */
-  server: string;
-}
+import type { Project } from '../config/project';
+import type { ContentIndex } from '../content';
+import { writeIfChanged } from '../utils/fs';
 
 /** 入口模板目录。 */
 const TEMPLATE_DIR = new URL('./templates/', import.meta.url);
@@ -44,7 +17,7 @@ const TEMPLATE_DIR = new URL('./templates/', import.meta.url);
  * @param name - 入口名称。
  * @returns 模板内容。
  */
-function readTemplate(name: keyof EntrySources): Promise<string> {
+function readTemplate(name: 'app' | 'client' | 'server'): Promise<string> {
   return file(new URL(`${name}.ts.tpl`, TEMPLATE_DIR)).text();
 }
 
@@ -67,59 +40,52 @@ function fill(source: string, values: Record<string, string>): string {
   });
 }
 
-/**
- * 生成 app、client、server 三个入口模块的源码。
- *
- * @param options - 生成入口模块的输入。
- * @returns 三个入口模块的源码。
- */
-export async function createEntrySources(
-  options: EntrySourcesOptions,
-): Promise<EntrySources> {
-  const { content, configVersion, development, home, pages, site, theme } =
-    options;
+/** 写入共享的应用模块，返回客户端与服务端的入口路径。 */
+export async function writeEntries(
+  { config, content }: Project,
+  { pages, entries }: ContentIndex,
+  entryDir: string,
+) {
+  const { title, description, lang, theme, redirects } = config;
+  const searchUrl = config.search ? searchIndexPath : undefined;
+  const context: AppContext = {
+    site: { title, description, lang, search: !!searchUrl },
+    pages,
+    home:
+      !Object.hasOwn(redirects, '/') && !pages.some(page => page.url === '/')
+        ? { url: '/', title: '', frontmatter: {}, hasContent: false }
+        : undefined,
+    searchUrl,
+  };
   const quote = JSON.stringify;
   const runtimePath = join(import.meta.dir, '..', 'runtime.tsx');
-  const pageImports = pages
-    .map(
-      (page, index) =>
-        `import Page${index} from ${quote(join(content, page.filePath))};`,
-    )
-    .join('\n');
-  const loaderEntries = pages
-    .map((page, index) =>
-      development
-        ? `  ${quote(page.url)}: () => ({ default: Page${index} }),`
-        : `  ${quote(page.url)}: () => import(${quote(join(content, page.filePath))}),`,
-    )
-    .join('\n');
-  const componentEntries = pages
-    .map((page, index) => `  ${quote(page.url)}: Page${index},`)
-    .join('\n');
-  const [app, client, server] = await Promise.all([
+  // 只匹配索引收录的文件。删除文章时，Bun 可以在入口重写前移除失效的匹配。
+  const patterns = entries.map(
+    filePath => `./${filePath.replace(/[!{}*?[\]\\]/g, '\\$&')}`,
+  );
+  const [appTemplate, clientTemplate, serverTemplate] = await Promise.all([
     readTemplate('app'),
     readTemplate('client'),
     readTemplate('server'),
   ]);
 
-  return {
-    app: fill(app, {
-      THEME: quote(theme),
-      DATA: quote(JSON.stringify({ site, pages, home })),
-      CONFIG_VERSION: quote(configVersion),
-    }),
-    client: fill(client, {
-      BUILD_ID: development ? quote(String(Date.now())) : 'undefined',
-      PAGE_IMPORTS: development ? `${pageImports}\n` : '',
-      LOADERS: loaderEntries,
-      START: development
-        ? 'await startClient(app, loaders, import.meta.hot.data, configVersion);\nimport.meta.hot.accept();'
-        : 'await startClient(app, loaders);',
-    }),
-    server: fill(server, {
-      RUNTIME: quote(runtimePath),
-      PAGE_IMPORTS: `${pageImports}\n`,
-      COMPONENTS: componentEntries,
-    }),
-  };
+  const app = fill(appTemplate, {
+    THEME: quote(theme),
+    CONTEXT: quote(JSON.stringify(context)),
+    BASE: quote(relative(entryDir, content).split(sep).join('/')),
+    PATHS: quote(patterns),
+  });
+  const client = join(entryDir, 'client.ts');
+  const server = join(entryDir, 'server.ts');
+
+  await Promise.all([
+    writeIfChanged(join(entryDir, 'app.ts'), app),
+    writeIfChanged(client, clientTemplate),
+    writeIfChanged(
+      server,
+      fill(serverTemplate, { RUNTIME: quote(runtimePath) }),
+    ),
+  ]);
+
+  return { client, server };
 }

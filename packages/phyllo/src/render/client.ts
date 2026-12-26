@@ -1,85 +1,46 @@
-import type { ComponentType } from 'react';
-import { type Root, hydrateRoot } from 'react-dom/client';
+import { hydrateRoot, type Root } from 'react-dom/client';
 
+import type { Resources } from '../head';
 import type { SiteApp } from './app';
-import { hydrateContainer, readResources } from './shared';
 
-/**
- * 页面内容模块。
- */
-type ContentModule = { default: ComponentType };
+// 首次接管前为 undefined，整页刷新开始后为 null，不再接收旧文档的更新。
+const state: { root?: Root | null } = import.meta.hot.data;
 
-/**
- * 页面地址到内容模块加载函数的映射。
- */
-type ContentLoaders = Record<
-  string,
-  () => ContentModule | Promise<ContentModule>
->;
-
-/**
- * 热更新状态，用于跨模块更新复用首次接管的根。
- */
-interface HotState {
-  root?: Root;
-  /** 首次接管时的头部配置版本。 */
-  configVersion?: string;
-}
+// Bun 决定整页刷新后仍会执行本轮热更新，先卸载旧根及其订阅。
+import.meta.hot.on('bun:beforeFullReload', () => {
+  state.root?.unmount();
+  state.root = null;
+});
 
 /**
  * 启动客户端：加载当前页面的内容模块并接管服务端输出。
  *
  * @param app - 站点应用。
- * @param loaders - 页面地址到内容模块加载函数的映射。
- * @param state - 热更新状态，首次启动时省略。
- * @param configVersion - 头部配置版本，变化时整页刷新。
  */
-export async function startClient(
-  app: SiteApp,
-  loaders: ContentLoaders,
-  state?: HotState,
-  configVersion?: string,
-) {
-  // 头部配置变化后热更新沿用的旧资源无法同步，等待整页刷新。
-  if (state && configVersion !== undefined) {
-    if (state.configVersion === undefined) {
-      state.configVersion = configVersion;
-    } else if (state.configVersion !== configVersion) {
-      location.reload();
-
-      return;
-    }
+export async function startClient(app: SiteApp) {
+  if (state.root === null) {
+    return;
   }
-  const { render: renderApp, getPage, runWithPage } = app;
-  const initial = readResources();
-  const url = initial.url;
-  const page = getPage(url);
+  const initial = JSON.parse(
+    document.querySelector('script[data-phyllo-resources]')!.textContent!,
+  ) as Resources & { url: string };
+  const tree = await app(initial.url, initial);
 
-  if (!page) {
-    if (state) {
-      location.reload();
-
-      return;
+  if (!tree) {
+    if (!import.meta.hot) {
+      throw new Error(`Cannot hydrate unknown page: ${initial.url}`);
     }
-    throw new Error(`Cannot hydrate unknown page: ${url}`);
+
+    // 等索引确认当前页面已删除，再请求新的响应。
+    if (tree === undefined) {
+      location.reload();
+    }
+    return;
   }
 
-  const Content = (await loaders[url]?.())?.default;
-
-  // 浏览器为单页文档，绑定在接管或更新前完成并保持可读。
-  runWithPage(page, () => {
-    // 热更新沿用首次接管时的资源。
-    const tree = renderApp({ Content, resources: initial });
-
-    if (state?.root) {
-      state.root.render(tree);
-
-      return;
-    }
-    const root = hydrateRoot(hydrateContainer(initial.elements), tree);
-
-    if (state) {
-      state.root = root;
-    }
-  });
+  if (state.root === undefined) {
+    state.root = hydrateRoot(document, tree);
+  } else {
+    state.root?.render(tree);
+  }
 }

@@ -23,13 +23,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./client": "./src/client.d.ts",
-    "./page": {
-      "browser": "./src/page.browser.ts",
-      "bun": "./src/page.bun.ts",
-      "default": "./src/page.bun.ts"
-    },
     "./render": "./src/render/index.ts",
-    "./site": "./src/site-data.ts",
     "./types": "./src/data.ts"
   },
   "files": [

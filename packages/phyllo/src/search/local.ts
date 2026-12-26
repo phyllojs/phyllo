@@ -1,27 +1,16 @@
 import MiniSearch from 'minisearch';
 
 import { snippet, tokenize } from './text';
-import {
-  type SearchDocument,
-  type SearchOptions,
-  type SearchResult,
-  searchIndexPath,
-} from './types';
+import type { SearchDocument, SearchOptions, SearchResult } from './types';
 
 /** 搜索索引缓存。 */
 const cache = {
+  url: '',
   /** 索引文档，只加载一次。 */
   documents: undefined as Promise<SearchDocument[]> | undefined,
   /** 按内容目录缓存的索引。 */
   indexes: new Map<string, Promise<MiniSearch<SearchDocument>>>(),
 };
-
-if (import.meta.hot) {
-  import.meta.hot.on('bun:beforeUpdate', () => {
-    cache.documents = undefined;
-    cache.indexes.clear();
-  });
-}
 
 /**
  * 加载搜索索引文档，失败时不保留缓存。
@@ -31,7 +20,7 @@ if (import.meta.hot) {
  */
 async function loadDocuments() {
   const pending = (cache.documents ??= (async () => {
-    const response = await fetch(searchIndexPath, { cache: 'no-cache' });
+    const response = await fetch(cache.url);
 
     if (!response.ok) {
       throw new Error(`Could not load the search index (${response.status}).`);
@@ -106,16 +95,23 @@ async function loadIndex(directory?: string) {
 }
 
 /**
- * 查询本地索引，limit 由 useSearch() 补齐。
+ * 查询本地索引。
  *
+ * @param url - 当前索引地址。
  * @param query - 查询文本。
  * @param options - 内容目录与结果数量上限。
  * @returns 搜索结果。
  */
 export async function search(
+  url: string,
   query: string,
   { directory, limit }: SearchOptions & { limit: number },
 ): Promise<SearchResult[]> {
+  if (cache.url !== url) {
+    cache.url = url;
+    cache.documents = undefined;
+    cache.indexes.clear();
+  }
   const index = await loadIndex(directory);
 
   return index

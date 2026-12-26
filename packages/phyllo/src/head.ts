@@ -43,3 +43,15 @@ export interface HeadTag {
   /** 标签的原始 HTML 内容。 */
   innerHTML?: string;
 }
+
+/**
+ * 页面头部资源，由 core 注入到渲染上下文。
+ */
+export interface Resources {
+  /** 主题样式表路径。 */
+  styles: string[];
+  /** 主题脚本路径。 */
+  scripts: string[];
+  /** 站点配置追加的 head 标签。 */
+  head?: HeadTag[];
+}

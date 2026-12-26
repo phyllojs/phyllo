@@ -15,6 +15,8 @@ import { type ContentPaths, contentPaths, pageUrl } from './paths';
 export interface ContentIndex {
   /** 全部内容页面。 */
   pages: ContentPage[];
+  /** 需要作为页面入口打包的正文文件。 */
+  entries: string[];
   /** 页面地址与内容目录。 */
   paths: ContentPaths;
   /** 本地搜索索引文档。 */
@@ -287,11 +289,15 @@ export async function indexContent(
   }
   const index: ContentIndex = {
     pages: [],
+    entries: [],
     paths: contentPaths(files),
     search: [],
   };
 
-  for (const { result } of compiled) {
+  for (const { file, result } of compiled) {
+    if (!Object.hasOwn(project.config.redirects, result.page.url)) {
+      index.entries.push(file);
+    }
     index.pages.push(result.page);
     index.search.push(...result.search);
   }

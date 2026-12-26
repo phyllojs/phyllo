@@ -1,13 +1,8 @@
-import { app, configVersion } from './app';
+import { app } from './app';
 import { startClient } from 'phyllo/render';
-__PAGE_IMPORTS__
-/** 开发模式构建标识：每次重建变化，促使开发打包器重新打包客户端入口。 */
-const buildId = __BUILD_ID__;
 
-void buildId;
+if (!import.meta.hot || !document.querySelector('[data-phyllo-error]')) {
+  await startClient(app);
+}
 
-const loaders = {
-__LOADERS__
-};
-
-__START__
+import.meta.hot.accept();

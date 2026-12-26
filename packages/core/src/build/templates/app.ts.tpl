@@ -1,17 +1,13 @@
-import type { ContentPage, PageData, SiteData } from 'phyllo';
-import { createApp } from 'phyllo/render';
-import { initializeSite } from 'phyllo/site';
+import { type AppContext, createApp } from 'phyllo/render';
+import type { ComponentType } from 'react';
 import Layout from __THEME__;
 
-const { site, pages, home } = JSON.parse(__DATA__) as {
-  site: SiteData;
-  pages: ContentPage[];
-  home?: PageData;
-};
+const context = JSON.parse(__CONTEXT__) as AppContext;
 
-initializeSite(site, pages);
+const loaders = import.meta.glob<ComponentType>(__PATHS__, {
+  base: __BASE__,
+  exhaustive: true,
+  import: 'default',
+});
 
-/** 头部配置版本，开发模式用它判断是否需要整页刷新。 */
-export const configVersion = __CONFIG_VERSION__;
-
-export const app = createApp({ Layout, pages, home });
+export const app = createApp({ Layout, ...context, loaders });

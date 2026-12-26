@@ -4,7 +4,6 @@ import {
   build as bundle,
   file,
   Glob,
-  hash,
   resolveSync,
   write,
 } from 'bun';
@@ -12,7 +11,7 @@ import { existsSync, realpathSync, statSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 
-import { type PageData, type Resources, searchIndexPath } from 'phyllo';
+import { type Resources, searchIndexPath } from 'phyllo';
 
 import {
   type Project,
@@ -35,11 +34,10 @@ import {
   type RouteTable,
 } from '../routing/routes';
 import { type RenderRuntime, renderRedirect } from '../runtime';
-import { writeIfChanged } from '../utils/fs';
 import { importBundle } from '../utils/module';
 import { findPackageRoot, isWithin, pathsOverlap } from '../utils/path';
 
-import { createEntrySources } from './entries';
+import { writeEntries } from './entries';
 import { contentPlugin } from './plugin';
 
 /**
@@ -309,39 +307,7 @@ export async function createBuild(
 
   await writeTypes(project, index.paths);
 
-  const quote = JSON.stringify;
-  const home: PageData | undefined =
-    !redirects.has('/') && !index.pages.some(page => page.url === '/')
-      ? {
-          url: '/',
-          title: '',
-          frontmatter: {},
-          hasContent: false,
-        }
-      : undefined;
-  const site = {
-    title: project.config.title,
-    description: project.config.description,
-    lang: project.config.lang,
-    search: project.config.search,
-  };
-  const configVersion = hash(JSON.stringify(project.head)).toString(16);
-  const { app, client, server } = await createEntrySources({
-    // 主题包说明符交给打包器按目标解析；真实路径用于输入保护、包目录定位与监听。
-    theme: project.config.theme,
-    site,
-    pages: index.pages,
-    home,
-    content: project.content,
-    configVersion,
-    development,
-  });
-
-  await Promise.all([
-    writeIfChanged(join(entryDir, 'app.ts'), app),
-    writeIfChanged(join(entryDir, 'client.ts'), client),
-    writeIfChanged(join(entryDir, 'server.ts'), server),
-  ]);
+  const { client, server } = await writeEntries(project, index, entryDir);
 
   const buildOptions: Partial<BuildConfig> = {
     format: 'esm',
@@ -350,7 +316,7 @@ export async function createBuild(
     publicPath: '/_phyllo/',
     naming: '[name]-[hash].[ext]',
     define: {
-      'process.env.NODE_ENV': quote(development ? 'development' : 'production'),
+      'process.env.NODE_ENV': JSON.stringify(development ? 'development' : 'production'),
     },
   };
   const files = new Map<string, Blob | string>();
@@ -358,7 +324,7 @@ export async function createBuild(
     ? undefined
     : await bundle({
         ...buildOptions,
-        entrypoints: [join(entryDir, 'client.ts')],
+        entrypoints: [client],
         target: 'browser',
         splitting: true,
         minify: true,
@@ -412,7 +378,7 @@ export async function createBuild(
   }
   const serverBundle = await bundle({
     ...buildOptions,
-    entrypoints: [join(entryDir, 'server.ts')],
+    entrypoints: [server],
     target: 'bun',
     plugins: [
       contentPlugin({ project, compile, files, directories, server: true }),

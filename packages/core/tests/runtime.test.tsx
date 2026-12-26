@@ -1,9 +1,17 @@
 import { expect, test } from 'bun:test';
 
-import { type ContentPage, type Resources, usePage } from 'phyllo';
-import { createApp, HeadResources } from 'phyllo/render';
-import type { ReactNode } from 'react';
+import {
+  type ContentPage,
+  HeadResources,
+  type Resources,
+  usePage,
+  usePages,
+  useSite,
+} from 'phyllo';
+import { createApp } from 'phyllo/render';
+import type { PropsWithChildren } from 'react';
 
+import { resolveHead } from '../src/config';
 import { createRenderer, renderRedirect } from '../src/runtime';
 
 const PAGE: ContentPage = {
@@ -13,13 +21,17 @@ const PAGE: ContentPage = {
   frontmatter: {},
   hasContent: true,
 };
-const PAGES = [PAGE];
+const APP = {
+  site: { title: 'Example' },
+  pages: [PAGE],
+  loaders: { './page.mdx': async () => Page },
+};
 
 function Page() {
   return <p>content</p>;
 }
 
-function Document({ children }: { children?: ReactNode }) {
+function Document({ children }: PropsWithChildren) {
   return (
     <html lang="en">
       <head>
@@ -32,19 +44,7 @@ function Document({ children }: { children?: ReactNode }) {
   );
 }
 
-function BareDocument({ children }: { children?: ReactNode }) {
-  return (
-    <html lang="en">
-      <head>
-        <meta charSet="utf-8" />
-        <title>Theme title</title>
-      </head>
-      <body>{children}</body>
-    </html>
-  );
-}
-
-function HeadFragment({ children }: { children?: ReactNode }) {
+function HeadFragment({ children }: PropsWithChildren) {
   return (
     <>
       <head>
@@ -56,18 +56,7 @@ function HeadFragment({ children }: { children?: ReactNode }) {
   );
 }
 
-function HeadFragmentBare({ children }: { children?: ReactNode }) {
-  return (
-    <>
-      <head>
-        <title>Partial</title>
-      </head>
-      <body>{children}</body>
-    </>
-  );
-}
-
-function BodyOnly({ children }: { children?: ReactNode }) {
+function BodyOnly({ children }: PropsWithChildren) {
   return <body>{children}</body>;
 }
 
@@ -75,18 +64,21 @@ function Empty() {
   return null;
 }
 
-function Fragment({ children }: { children?: ReactNode }) {
+function Fragment({ children }: PropsWithChildren) {
   return <header>{children}</header>;
 }
 
 test('文档形态头部资源', async () => {
-  const render = createRenderer(createApp({ Layout: Document, pages: PAGES }), {
-    '/page': Page,
-  });
+  const render = createRenderer(createApp({ ...APP, Layout: Document }));
   const resources: Resources = {
     styles: ['/a.css'],
     scripts: ['/a.js'],
-    head: [{ tag: 'meta', attrs: { name: 'theme-color', content: 'red' } }],
+    head: resolveHead({
+      meta: [{ name: 'theme-color', content: 'red' }],
+      script: [{ textContent: 'if (a < b && b < c) init()' }],
+      style: [{ textContent: 'a > b { color: red }' }],
+      noscript: [{ innerHTML: '<link rel="stylesheet" href="/fallback.css">' }],
+    }),
   };
   const html = await render('/page', resources);
 
@@ -94,22 +86,32 @@ test('文档形态头部资源', async () => {
   expect(html).toContain('<title>Theme title</title>');
   expect(html).toContain('rel="stylesheet" href="/a.css"');
   expect(html).toContain('type="module" src="/a.js"');
-  expect(html).toContain('name="theme-color"');
-  expect(html).toContain('"elements":["html","head","body"]');
+  expect(html).toContain('name="theme-color" content="red"');
+  expect(html).toContain('<script>if (a < b && b < c) init()</script>');
+  expect(html).toContain('<style>a > b { color: red }</style>');
+
+  expect(html).toContain(
+    '<noscript><link rel="stylesheet" href="/fallback.css"></noscript>',
+  );
+  expect(html.match(/data-phyllo-resources/g)).toHaveLength(1);
 });
 
-test('各类主题记录实际页面并保留共享资源', async () => {
+test('并发渲染保留页面地址', async () => {
   const runtimePages = [
-    ...PAGES,
+    ...APP.pages,
     { ...PAGE, url: '/404', filePath: '404.mdx' },
   ];
   const resources: Resources = { styles: [], scripts: [] };
 
-  for (const Layout of [Document, Fragment, Empty]) {
-    const render = createRenderer(createApp({ Layout, pages: runtimePages }), {
-      '/page': Page,
-      '/404': Page,
-    });
+  for (const Layout of [Document, HeadFragment, Fragment, BodyOnly, Empty]) {
+    const render = createRenderer(
+      createApp({
+        site: APP.site,
+        Layout,
+        pages: runtimePages,
+        loaders: { ...APP.loaders, './404.mdx': async () => Page },
+      }),
+    );
 
     const [notFound, page] = await Promise.all([
       render('/404', resources),
@@ -123,84 +125,91 @@ test('各类主题记录实际页面并保留共享资源', async () => {
   expect(resources).toEqual({ styles: [], scripts: [] });
 });
 
-test('渲染器建立当前页面作用域', async () => {
-  function CurrentPage() {
-    return <p>{usePage().url}</p>;
+test('并发渲染隔离站点与页面', async () => {
+  function Article() {
+    const site = useSite();
+    const page = usePage();
+    const pages = usePages();
+
+    return <p>{[site.title, page.url, pages.length].join(' ')}</p>;
   }
 
-  const render = createRenderer(createApp({ Layout: Document, pages: PAGES }), {
-    '/page': CurrentPage,
-  });
-
-  expect(await render('/page', { styles: [], scripts: [] })).toContain(
-    '<p>/page</p>',
+  const options = {
+    ...APP,
+    Layout: Document,
+    loaders: { './page.mdx': async () => Article },
+  };
+  const first = createRenderer(createApp(options));
+  const second = createRenderer(
+    createApp({
+      ...options,
+      site: { title: 'Guide' },
+      pages: [PAGE, { ...PAGE, url: '/guide', filePath: 'guide.mdx' }],
+      loaders: { ...APP.loaders, './guide.mdx': async () => Article },
+    }),
   );
+  const resources = { styles: [], scripts: [] };
+  const [page, guide] = await Promise.all([
+    first('/page', resources),
+    second('/guide', resources),
+  ]);
+
+  expect(page).toContain('<p>Example /page 1</p>');
+  expect(guide).toContain('<p>Guide /guide 2</p>');
+});
+
+test('未知页面', async () => {
+  const render = createRenderer(createApp({ ...APP, Layout: Document }));
 
   await expect(render('/missing', { styles: [], scripts: [] })).rejects.toThrow(
     'Cannot render unknown page: /missing',
   );
 });
 
-test('缺少头部资源的文档', async () => {
+test('缺少正文模块', async () => {
   const render = createRenderer(
-    createApp({ Layout: BareDocument, pages: PAGES }),
-    {
-      '/page': Page,
-    },
-  );
-
-  await expect(
-    render('/page', { styles: [], scripts: [], head: [] }),
-  ).rejects.toThrow(
-    'The theme output has no <HeadResources />. Themes that render <html> or <head> must render <HeadResources /> from phyllo inside <head>.',
-  );
-});
-
-test('缺少头部资源的局部文档', async () => {
-  const render = createRenderer(
-    createApp({ Layout: HeadFragmentBare, pages: PAGES }),
-    { '/page': Page },
-  );
-
-  await expect(
-    render('/page', { styles: [], scripts: [], head: [] }),
-  ).rejects.toThrow(
-    'The theme output has no <HeadResources />. Themes that render <html> or <head> must render <HeadResources /> from phyllo inside <head>.',
-  );
-});
-
-test('文档资源必须放在 head 内', async () => {
-  function Misplaced({ children }: { children?: ReactNode }) {
-    return (
-      <html>
-        <head />
-        <body>
-          <HeadResources />
-          {children}
-        </body>
-      </html>
-    );
-  }
-
-  const render = createRenderer(
-    createApp({ Layout: Misplaced, pages: PAGES }),
-    {
-      '/page': Page,
-    },
+    createApp({ ...APP, Layout: Document, loaders: {} }),
   );
 
   await expect(render('/page', { styles: [], scripts: [] })).rejects.toThrow(
-    'The theme output has no <HeadResources />. Themes that render <html> or <head> must render <HeadResources /> from phyllo inside <head>.',
+    'Missing content module: page.mdx',
+  );
+});
+
+test.each([
+  [
+    '完整文档缺少资源',
+    <html>
+      <head />
+      <body />
+    </html>,
+  ],
+  ['局部文档缺少资源', <head />],
+  [
+    '资源放在正文',
+    <html>
+      <head />
+      <body>
+        <HeadResources />
+      </body>
+    </html>,
+  ],
+  [
+    '片段误用头部资源',
+    <main>
+      <HeadResources />
+    </main>,
+  ],
+] as const)('%s', async (_, output) => {
+  const render = createRenderer(createApp({ ...APP, Layout: () => output }));
+
+  await expect(render('/page', { styles: [], scripts: [] })).rejects.toThrow(
+    '<HeadResources /> inside <head>',
   );
 });
 
 test('局部文档头部资源', async () => {
-  const render = createRenderer(
-    createApp({ Layout: HeadFragment, pages: PAGES }),
-    {
-      '/page': Page,
-    },
-  );
+  const render = createRenderer(createApp({ ...APP, Layout: HeadFragment }));
   const html = await render('/page', {
     styles: ['/a.css'],
     scripts: [],
@@ -211,56 +220,28 @@ test('局部文档头部资源', async () => {
   expect(html).toContain('rel="stylesheet" href="/a.css"');
   expect(html).toContain('<body><p>content</p></body>');
   expect(html).not.toContain('<html');
-  expect(html).toContain('"elements":["head","body"]');
+  expect(html.match(/data-phyllo-resources/g)).toHaveLength(1);
 });
 
-test('片段形态头部', async () => {
-  const render = createRenderer(createApp({ Layout: Fragment, pages: PAGES }), {
-    '/page': Page,
-  });
+test.each([
+  ['正文片段', Fragment, '<header><p>content</p></header>'],
+  ['仅 body', BodyOnly, '<body><p>content</p></body>'],
+  ['空主题', Empty, ''],
+] as const)('%s 自动注入资源', async (_, Layout, content) => {
+  const render = createRenderer(createApp({ ...APP, Layout }));
   const html = await render('/page', {
     styles: ['/a.css'],
-    scripts: [],
-    head: [],
+    scripts: ['/a.js'],
   });
 
   expect(html.startsWith('<!doctype html>\n')).toBe(true);
+  expect(html).not.toContain('<html');
   expect(html).toContain('rel="stylesheet" href="/a.css"');
-  expect(html).toContain('<header><p>content</p></header>');
-  expect(html).not.toContain('<html');
-  expect(html).toContain('id="phyllo-resources"');
-});
+  expect(html.match(/data-phyllo-resources/g)).toHaveLength(1);
 
-test('仅正文的文档形态', async () => {
-  const render = createRenderer(createApp({ Layout: BodyOnly, pages: PAGES }), {
-    '/page': Page,
-  });
-  const html = await render('/page', {
-    styles: ['/a.css'],
-    scripts: [],
-    head: [],
-  });
-
-  expect(html.startsWith('<!doctype html>\n')).toBe(true);
-  expect(html).toContain('rel="stylesheet" href="/a.css"');
-  expect(html).toContain('<body><p>content</p></body>');
-  expect(html).not.toContain('<html');
-  expect(html).toContain('id="phyllo-resources"');
-});
-
-test('空主题', async () => {
-  const render = createRenderer(createApp({ Layout: Empty, pages: PAGES }), {
-    '/page': Page,
-  });
-  const html = await render('/page', {
-    styles: [],
-    scripts: [],
-    head: [],
-  });
-
-  expect(html.startsWith('<!doctype html>\n')).toBe(true);
-  expect(html).toContain('id="phyllo-resources"');
-  expect(html).not.toContain('<html');
+  expect(
+    html.endsWith(`<script type="module" src="/a.js"></script>${content}`),
+  ).toBe(true);
 });
 
 test('重定向页面', () => {

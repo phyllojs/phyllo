@@ -1,56 +1,50 @@
-import { runWithPage } from 'phyllo/page';
-import type { ComponentType, ReactNode } from 'react';
+import type { ComponentType, PropsWithChildren } from 'react';
 
-import { Context } from '../context';
-import type { ContentPage, PageData } from '../data';
-
-import type { Resources } from './document';
+import { type AppContext, RenderContext } from '../context';
+import type { Resources } from '../head';
 
 /**
  * 创建站点应用的输入。
  */
-interface AppOptions {
+interface AppOptions extends AppContext {
   /** 主题布局组件。 */
-  Layout: ComponentType<{ children?: ReactNode }>;
-  /** 全部内容页面。 */
-  pages: ContentPage[];
-  /** 没有首页源文件时的虚拟首页。 */
-  home?: PageData;
-}
-
-/**
- * 渲染页面所需的属性。
- */
-interface RenderProps {
-  /** 当前页面的内容组件。 */
-  Content?: ComponentType;
-  /** 当前页面的头部资源。 */
-  resources: Resources;
+  Layout: ComponentType<PropsWithChildren>;
+  /** 内容文件相对路径到组件加载函数的映射。 */
+  loaders: Record<string, () => Promise<ComponentType>>;
 }
 
 /**
  * 创建站点应用：按地址查找页面并创建主题节点。
  *
  * @param options - 站点应用的输入。
- * @returns 页面绑定函数、页面查找函数与主题节点创建函数。
+ * @returns 加载正文并创建页面渲染树的函数。
  */
 export function createApp(options: AppOptions) {
-  const { Layout, pages, home } = options;
+  const { Layout, site, pages, home, loaders, searchUrl } = options;
 
-  return {
-    runWithPage,
-    getPage(url: string) {
-      const match = pages.find(page => page.url === url);
+  return async (url: string, resources: Resources) => {
+    const page =
+      pages.find(page => page.url === url) ?? (url === '/' ? home : undefined);
 
-      return match ?? (url === '/' ? home : undefined);
-    },
-    render({ Content, resources }: RenderProps) {
-      return (
-        <Context value={resources}>
-          <Layout>{Content && <Content />}</Layout>
-        </Context>
-      );
-    },
+    if (!page) {
+      return;
+    }
+    const load = page.filePath ? loaders[`./${page.filePath}`] : undefined;
+
+    if (page.filePath && !load) {
+      // 删除文件时，Bun 可能先移除 glob 匹配，页面索引稍后才更新。
+      if (import.meta.hot) {
+        return null;
+      }
+      throw new Error(`Missing content module: ${page.filePath}`);
+    }
+    const Content = await load?.();
+
+    return (
+      <RenderContext value={{ site, pages, page, resources, searchUrl }}>
+        <Layout>{Content && <Content />}</Layout>
+      </RenderContext>
+    );
   };
 }
 

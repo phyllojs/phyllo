@@ -1,9 +1,7 @@
-export { useFrontmatter, usePage, usePages, useSite } from './hooks';
-export { useSearch } from './search/query';
+export { useFrontmatter, usePage, usePages, useSearch, useSite } from './hooks';
 export type { ContentPage, Frontmatter, PageData, SiteData } from './data';
 export { HeadResources } from './render/document';
-export type { Resources } from './render/document';
-export type { HeadConfig, HeadTag } from './head';
+export type { HeadConfig, HeadTag, Resources } from './head';
 export { searchIndexPath } from './search/types';
 export type {
   SearchDocument,

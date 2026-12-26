@@ -1,4 +1,5 @@
+export type { AppContext } from '../context';
 export { createApp } from './app';
 export type { SiteApp } from './app';
 export { startClient } from './client';
-export { HeadResources } from './document';
+export { ResourceTags } from './document';

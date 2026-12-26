@@ -1,10 +1,4 @@
 /**
- * 站点与页面的数据类型。
- *
- * 这个模块不依赖任何 UI 框架，供生成的类型声明和数据类型使用者引用。
- */
-
-/**
  * 站点级信息，来自 phyllo.config.ts。
  */
 export interface SiteData {

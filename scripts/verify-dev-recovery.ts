@@ -20,6 +20,7 @@ const parent = await mkdtemp(join(tmpdir(), 'phyllo-dev-recovery-'));
 const root = join(parent, 'site');
 const linked = join(parent, 'linked-site');
 const shared = join(parent, 'shared');
+const builds = join(parent, 'builds.log');
 
 type Server = Awaited<ReturnType<typeof dev>>;
 
@@ -97,38 +98,22 @@ async function waitFor(
   }
 }
 
-/**
- * 读取开发入口中的构建标识。
- *
- * @returns 当前构建标识。
- * @throws 开发入口缺少构建标识时抛出错误。
- */
-async function buildId() {
-  const source = await file(join(root, '.phyllo/dev/client.ts')).text();
-  const [, id] = /const buildId = "([^"]+)";/.exec(source) ?? [];
-
-  if (id === undefined) {
-    throw new Error('开发入口缺少构建标识。');
-  }
-  return id;
+/** 以站点配置执行次数统计重建，日志放在监听范围外。 */
+async function buildCount() {
+  return (await file(builds).text()).length;
 }
 
-/**
- * 轮询构建标识变化，确认一次重建已经完成。
- *
- * @param previous - 上一次的构建标识。
- * @throws 超时仍未变化时抛出错误。
- */
-async function waitForBuild(previous: string) {
+/** 等待下一次重建开始，后续请求会等待构建完成。 */
+async function waitForBuild(previous: number) {
   const signal = AbortSignal.timeout(20_000);
 
   for (;;) {
-    if ((await buildId()) !== previous) {
+    if ((await buildCount()) !== previous) {
       return;
     }
 
     if (signal.aborted) {
-      throw new Error('构建标识未在时限内变化。');
+      throw new Error('开发服务未在时限内开始重建。');
     }
     await Bun.sleep(50);
   }
@@ -201,7 +186,12 @@ async function writeSite() {
 
   await writeFile(
     join(root, 'phyllo.config.ts'),
-    "export { default } from './settings.ts';\n",
+    [
+      "import { appendFileSync } from 'node:fs';",
+      "appendFileSync('../builds.log', '1');",
+      "export { default } from './settings.ts';",
+      '',
+    ].join('\n'),
   );
   await writeFile(join(root, 'settings.ts'), settings('content'));
 
@@ -329,12 +319,12 @@ try {
     await waitFor(first, '/article', 200, 'PLAIN_ONE');
 
     // 无源码变化时构建标识保持稳定，生成文件不触发重复重建。
-    const stable = await buildId();
+    const stable = await buildCount();
 
     for (let index = 0; index < 5; index += 1) {
       await Bun.sleep(200);
 
-      if ((await buildId()) !== stable) {
+      if ((await buildCount()) !== stable) {
         throw new Error('无源码变化时构建标识不应变化。');
       }
     }
@@ -445,12 +435,12 @@ try {
     await waitFor(first, '/article2', 200, 'NEW_FIXED');
 
     // 配置切换后，旧的项目外内容目录不再触发重建。
-    const switched = await buildId();
+    const switched = await buildCount();
 
     await writeFile(join(shared, 'source/unused.md'), '# UNUSED\n');
     await Bun.sleep(1000);
 
-    if ((await buildId()) !== switched) {
+    if ((await buildCount()) !== switched) {
       throw new Error('旧的项目外内容目录不应在配置切换后触发重建。');
     }
   } finally {
@@ -497,7 +487,7 @@ try {
     await writeFile(pagePath, ['# Removed', '', 'NO_IMPORT', ''].join('\n'));
     await waitFor(third, '/deprecated', 200, 'NO_IMPORT');
 
-    const previous = await buildId();
+    const previous = await buildCount();
 
     await writeFragment(fragmentPath, '<unclosed');
     await waitForBuild(previous);

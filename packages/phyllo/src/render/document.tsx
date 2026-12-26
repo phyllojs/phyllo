@@ -1,56 +1,44 @@
-import { getCurrentPage } from 'phyllo/page';
-import { type ReactNode, createElement, useContext } from 'react';
+import { createElement, type PropsWithChildren } from 'react';
 
-import { Context } from '../context';
-import type { HeadTag } from '../head';
+import { useRenderContext } from '../context';
+import type { HeadTag, Resources } from '../head';
 
-/**
- * 页面头部资源，由 core 注入到渲染上下文。
- */
-export interface Resources {
-  /** 主题样式表路径。 */
-  styles: string[];
-  /** 主题脚本路径。 */
-  scripts: string[];
-  /** 站点配置追加的 head 标签。 */
-  head?: HeadTag[];
-  /** 主题显式输出的文档元素，用于匹配浏览器解析后的接管位置。 */
-  elements?: Array<'html' | 'head' | 'body'>;
+/** 供主题在 head 中输出当前页的资源。 */
+export function HeadResources({ children }: PropsWithChildren) {
+  const { page, resources } = useRenderContext();
+
+  return (
+    <ResourceTags resources={resources} url={page.url}>
+      {children}
+    </ResourceTags>
+  );
 }
 
-/**
- * 头部资源组件的属性。
- */
-interface HeadResourcesProps {
-  /** 当前页面的头部资源，省略时从渲染上下文读取。 */
-  resources?: Resources;
-  /** 主题在 head 中输出的内容。 */
-  children?: ReactNode;
-}
-
-/**
- * 输出头部资源：prelude、主题内容、样式、配置标签与脚本。
- *
- * 主题在 `<head>` 中渲染这个组件；没有 head 的主题由 core 单独渲染。
- */
-export function HeadResources({ resources, children }: HeadResourcesProps) {
-  const context = useContext(Context);
-  const current = resources ?? context;
-  const head = current?.head;
+/** 主题未输出 head 时，服务端也可以独立渲染相同的资源标签。 */
+export function ResourceTags({
+  resources,
+  url,
+  children,
+}: PropsWithChildren<{ resources: Resources; url: string }>) {
+  const { head, styles, scripts } = resources;
+  const json = JSON.stringify({ ...resources, url }).replace(/</g, '\\u003c');
 
   return (
     <>
-      {head
-        ?.filter(isHeadPrelude)
-        .map((tag, index) => renderHeadTag(tag, index))}
+      {head?.filter(isHeadPrelude).map(renderHeadTag)}
       {children}
-      {current?.styles.map(href => (
+      {styles.map(href => (
         <link key={href} rel="stylesheet" href={href} />
       ))}
-      {head
-        ?.filter(tag => !isHeadPrelude(tag))
-        .map((tag, index) => renderHeadTag(tag, index))}
-      <Scripts resources={current} />
+      {head?.filter(tag => !isHeadPrelude(tag)).map(renderHeadTag)}
+      <script
+        data-phyllo-resources=""
+        type="application/json"
+        dangerouslySetInnerHTML={{ __html: json }}
+      />
+      {scripts.map(src => (
+        <script key={src} type="module" src={src} />
+      ))}
     </>
   );
 }
@@ -65,54 +53,14 @@ function isHeadPrelude({ tag, attrs }: HeadTag) {
   return tag === 'base' || (tag === 'meta' && attrs.charSet !== undefined);
 }
 
-/**
- * 把归一化的 head 标签渲染为原生元素。
- *
- * @param tag - head 标签。
- * @param index - 标签在同类标签中的序号，保证 key 唯一。
- * @returns 标签节点。
- */
-function renderHeadTag(tag: HeadTag, index: number) {
-  const { tag: name, attrs, textContent, innerHTML } = tag;
-  const props: Record<string, unknown> = { key: index, ...attrs };
+/** 内联内容原样输出，避免 React 对字符串子节点再次转义。 */
+function renderHeadTag({ tag, attrs, innerHTML, textContent }: HeadTag, key: number) {
+  const content = innerHTML ?? textContent;
 
-  if (innerHTML !== undefined) {
-    props.dangerouslySetInnerHTML = { __html: innerHTML };
-  } else if (textContent !== undefined) {
-    if (name === 'script' || name === 'style') {
-      props.dangerouslySetInnerHTML = { __html: textContent };
-    } else {
-      props.children = textContent;
-    }
-  }
-  return createElement(name, props);
-}
-
-/**
- * 输出资源描述脚本与主题脚本。
- *
- * @param props - 组件属性。
- * @returns 脚本节点，没有资源时为 `null`。
- */
-function Scripts({ resources }: { resources?: Resources }) {
-  if (!resources) {
-    return null;
-  }
-  const json = JSON.stringify({
-    ...resources,
-    url: getCurrentPage().url,
-  }).replace(/</g, '\\u003c');
-
-  return (
-    <>
-      <script
-        id="phyllo-resources"
-        type="application/json"
-        dangerouslySetInnerHTML={{ __html: json }}
-      />
-      {resources.scripts.map(src => (
-        <script key={src} type="module" src={src} />
-      ))}
-    </>
-  );
+  return createElement(tag, {
+    ...attrs,
+    key,
+    dangerouslySetInnerHTML:
+      content === undefined ? undefined : { __html: content },
+  });
 }

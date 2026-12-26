@@ -1,42 +1,38 @@
-import { getCurrentPage } from 'phyllo/page';
+import { useCallback } from 'react';
 
-import { type ContentPage, type Frontmatter } from '../data';
+import { useRenderContext } from '../context';
+import type { ContentPage, Frontmatter } from '../data';
 import type { ContentPageUrl } from '../index';
-import { getSiteData } from '../site-data';
+import { queryLocalIndex } from '../search/query';
+import type { SearchOptions } from '../search/types';
 
-/**
- * 读取站点级信息。
- *
- * @returns 站点级信息。
- */
+/** 读取站点信息。 */
 export function useSite() {
-  return getSiteData().site;
+  return useRenderContext().site;
 }
 
-/**
- * 读取当前页面。
- *
- * @returns 当前页面。
- */
+/** 读取当前页面。 */
 export function usePage() {
-  return getCurrentPage();
+  return useRenderContext().page;
 }
 
-/**
- * 读取当前页面的 frontmatter。
- *
- * @typeParam T - frontmatter 的类型。
- * @returns 当前页面的 frontmatter。
- */
+/** 读取当前页面的 frontmatter。 */
 export function useFrontmatter<T extends Frontmatter = Frontmatter>(): T {
   return usePage().frontmatter as T;
 }
 
-/**
- * 读取全部内容页面，不加载正文。
- *
- * @returns 内容页面列表。
- */
+/** 读取所有页面的元数据，不加载正文。 */
 export function usePages(): readonly ContentPage<ContentPageUrl>[] {
-  return getSiteData().pages as readonly ContentPage<ContentPageUrl>[];
+  return useRenderContext().pages as readonly ContentPage<ContentPageUrl>[];
+}
+
+/** 索引变化时更新查询函数，主题可以据此刷新当前结果。 */
+export function useSearch() {
+  const { searchUrl } = useRenderContext();
+
+  return useCallback(
+    (query: string, options?: SearchOptions) =>
+      queryLocalIndex(searchUrl, query, options),
+    [searchUrl],
+  );
 }

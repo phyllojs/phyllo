@@ -1,35 +1,20 @@
 import { expect, test } from 'bun:test';
 
-import { useSearch } from '../src/search/query';
-import { initializeSite } from '../src/site-data';
+import { queryLocalIndex } from '../src/search/query';
 
-test('useSearch 返回同一个查询函数', () => {
-  expect(useSearch()).toBe(useSearch());
+const SEARCH_URL = '/index.json';
+
+test('禁用搜索与空查询', async () => {
+  expect(await queryLocalIndex(undefined, 'MDX')).toEqual([]);
+  expect(await queryLocalIndex(SEARCH_URL, '   ')).toEqual([]);
 });
 
-test('禁用与空查询返回空数组，不加载引擎', async () => {
-  initializeSite({ search: false }, []);
-
-  const search = useSearch();
-
-  expect(await search('MDX')).toEqual([]);
-  expect(await search('MDX', { limit: 5 })).toEqual([]);
-
-  initializeSite({ search: true }, []);
-
-  expect(await search('   ')).toEqual([]);
-});
-
-test('参数校验先于禁用与空查询判断', async () => {
-  initializeSite({ search: false }, []);
-
-  const search = useSearch();
-
-  await expect(search('MDX', { limit: 0 })).rejects.toThrow(
+test('查询前校验数量上限', async () => {
+  await expect(queryLocalIndex(undefined, 'MDX', { limit: 0 })).rejects.toThrow(
     'Search limit must be a positive integer.',
   );
 
-  await expect(search('   ', { limit: 1.5 })).rejects.toThrow(
-    'Search limit must be a positive integer.',
-  );
+  await expect(
+    queryLocalIndex(SEARCH_URL, '   ', { limit: 1.5 }),
+  ).rejects.toThrow('Search limit must be a positive integer.');
 });
