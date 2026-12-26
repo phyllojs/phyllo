@@ -1,21 +1,21 @@
-import { useDocs } from '../hooks/use-docs';
-import type { Heading } from '../hooks/use-outline';
+import type { ReactNode } from 'react';
+
+import { useOutline } from '../hooks/use-outline';
 
 /**
  * 本页内容导航，高亮当前浏览的标题。
  */
-export function Outline({
-  headings,
-  activeHeading,
-}: {
-  headings: Heading[];
-  activeHeading: string;
-}) {
-  const { text } = useDocs();
+export function Outline({ content }: { content: ReactNode }) {
+  const outline = useOutline(content);
+
+  if (!outline) {
+    return null;
+  }
+  const { title, headings, activeHeading } = outline;
 
   return (
-    <nav className="docs-outline" aria-label={text.contents}>
-      <h2>{text.contents}</h2>
+    <nav className="docs-outline" aria-label={title}>
+      <h2>{title}</h2>
       <ul>
         {headings.map(heading => (
           <li

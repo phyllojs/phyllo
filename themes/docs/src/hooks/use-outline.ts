@@ -1,12 +1,11 @@
 import { type ReactNode, useEffect, useState } from 'react';
 
-import { type DocsLayout } from './docs-data';
 import { useDocs } from './use-docs';
 
 /**
  * 目录中的标题条目。
  */
-export interface Heading {
+interface Heading {
   id: string;
   title: string;
   level: number;
@@ -34,19 +33,15 @@ function uniqueId(base: string, used: Set<string>): string {
 /**
  * 为正文标题生成锚点，并跟踪当前浏览的标题。
  *
- * @param layout - 当前页面布局。
- * @param children - 正文内容，内容变化后重建锚点。
- * @returns 目录条目与当前高亮的标题。
+ * @param content - 正文内容，内容变化后重建锚点。
+ * @returns 文档页面的大纲，独立页面只添加锚点。
  */
-export function useOutline(layout: DocsLayout, children: ReactNode) {
-  const { page, text } = useDocs();
+export function useOutline(content: ReactNode) {
+  const { page, layout, text } = useDocs();
   const [headings, setHeadings] = useState<Heading[]>([]);
   const [activeHeading, setActiveHeading] = useState('');
 
   useEffect(() => {
-    if (layout === false || layout === 'home') {
-      return;
-    }
     const used = new Set(
       Array.from(document.querySelectorAll('[id]'), element => element.id),
     );
@@ -118,24 +113,16 @@ export function useOutline(layout: DocsLayout, children: ReactNode) {
       const offset = parseFloat(
         getComputedStyle(document.documentElement).scrollPaddingTop,
       );
-      const visible = elements.filter(
-        element => element.getClientRects().length,
-      );
-      const [lastVisible] = visible.toReversed();
-      const reached = visible.findLast(
-        element => element.getBoundingClientRect().top <= offset + 1,
-      );
       const atEnd =
         window.scrollY + window.innerHeight >=
         document.documentElement.scrollHeight - 1;
-      const active =
-        window.scrollY <= 0
-          ? ''
-          : atEnd
-            ? (lastVisible?.id ?? '')
-            : (reached?.id ?? '');
+      const active = elements.findLast(
+        element =>
+          element.getClientRects().length &&
+          (atEnd || element.getBoundingClientRect().top <= offset + 1),
+      );
 
-      setActiveHeading(active);
+      setActiveHeading(window.scrollY <= 0 ? '' : (active?.id ?? ''));
     };
     const schedule = () => {
       if (!frame.current) {
@@ -160,7 +147,9 @@ export function useOutline(layout: DocsLayout, children: ReactNode) {
       window.removeEventListener('scroll', schedule);
       window.removeEventListener('resize', schedule);
     };
-  }, [children, page.url, layout, text.anchor]);
+  }, [content, page.url, layout, text.anchor]);
 
-  return { headings, activeHeading };
+  return layout === 'doc' && headings.length
+    ? { title: text.contents, headings, activeHeading }
+    : null;
 }
