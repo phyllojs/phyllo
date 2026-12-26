@@ -3,7 +3,7 @@ import { basename, dirname, extname, relative, resolve, sep } from 'node:path';
 
 import { compile } from '@mdx-js/mdx';
 import type { Root as HastRoot } from 'hast';
-import type { Nodes, Root } from 'mdast';
+import type { Nodes, Root as MdastRoot } from 'mdast';
 import type { ContentPage, Frontmatter, SearchDocument } from 'phyllo';
 import rehypeRaw from 'rehype-raw';
 import remarkFrontmatter from 'remark-frontmatter';
@@ -14,7 +14,7 @@ import { type Project, assertInputOutsideOutdir } from '../config/project';
 import { resolvePath } from '../utils/fs';
 import { isWithin } from '../utils/path';
 
-import { type DocumentSection, analyzeDocument } from './document';
+import { analyzeDocument } from './document';
 import { rehypeHighlight } from './highlight';
 import { pageUrl } from './paths';
 
@@ -68,16 +68,10 @@ export interface CompiledContent {
 /**
  * 编译过程中收集到的页面信息。
  */
-interface ContentAnalysis {
+type ContentAnalysis = ReturnType<typeof analyzeDocument> & {
   /** 页面 frontmatter。 */
-  frontmatter: Frontmatter;
-  /** 正文的第一个一级标题。 */
-  heading: string;
-  /** 页面是否包含正文。 */
-  hasContent: boolean;
-  /** 搜索段落。 */
-  sections: DocumentSection[];
-}
+  frontmatter: Frontmatter & { title?: string; description?: string };
+};
 
 /**
  * 根据配置创建编译器，内容索引和 Bun 热更新共用这个实例。
@@ -195,6 +189,7 @@ export async function compileContent(
   const { content, config } = project;
   const filePath = relative(content, filename).split(sep).join('/');
   const url = pageUrl(filePath);
+  const format = extname(filename) === '.md' ? 'md' : 'mdx';
   const assets = new Map<string, Blob>();
   const analysis: ContentAnalysis = {
     frontmatter: {},
@@ -203,21 +198,37 @@ export async function compileContent(
     sections: [],
   };
 
+  function parseFrontmatter(yaml: string) {
+    const value = YAML.parse(yaml) ?? {};
+
+    if (typeof value !== 'object' || Array.isArray(value)) {
+      throw new Error(`Frontmatter must be an object: ${filePath}`);
+    }
+    const frontmatter = value as Frontmatter;
+
+    for (const key of ['title', 'description'] as const) {
+      const field = frontmatter[key];
+
+      if (field !== undefined && typeof field !== 'string') {
+        throw new Error(`Frontmatter ${key} must be a string: ${filePath}`);
+      }
+    }
+    analysis.frontmatter = frontmatter;
+
+    return frontmatter;
+  }
+
+  function readFrontmatter(tree: MdastRoot) {
+    const yaml = tree.children.find(node => node.type === 'yaml');
+
+    if (yaml) {
+      parseFrontmatter(yaml.value);
+    }
+  }
+
   function analyze() {
-    return async (tree: Root) => {
+    return async (tree: MdastRoot) => {
       await walk(tree, async node => {
-        if (node.type === 'yaml') {
-          const value: unknown = YAML.parse(node.value);
-
-          if (
-            value !== null &&
-            (typeof value !== 'object' || Array.isArray(value))
-          ) {
-            throw new Error(`Frontmatter must be an object: ${filePath}`);
-          }
-          analysis.frontmatter = (value ?? {}) as Frontmatter;
-        }
-
         if (
           node.type !== 'link' &&
           node.type !== 'image' &&
@@ -272,38 +283,13 @@ export async function compileContent(
     };
   }
 
-  function analyzeHtml() {
-    return (tree: HastRoot) => {
-      const { heading, sections, hasContent } = analyzeDocument(
-        tree,
-        url,
-        config.search,
-      );
-
-      analysis.heading = heading;
-      analysis.sections = sections;
-      analysis.hasContent = hasContent;
-    };
+  function analyzeHtml(tree: HastRoot) {
+    Object.assign(
+      analysis,
+      analyzeDocument(tree, url, config.search),
+    );
   }
 
-  const format = extname(filename) === '.md' ? 'md' : 'mdx';
-  // 仅对 MDX 导出 frontmatter；与页面数据共用解析器，空块归一化为空对象。
-  const frontmatterPlugins: Array<
-    [typeof remarkMdxFrontmatter, Parameters<typeof remarkMdxFrontmatter>[0]]
-  > =
-    format === 'mdx'
-      ? [
-          [
-            remarkMdxFrontmatter,
-            {
-              default: {},
-              parsers: {
-                yaml: (value: string) => YAML.parse(value) ?? {},
-              },
-            },
-          ],
-        ]
-      : [];
   const result = await compile(
     { path: filename, value: source },
     {
@@ -314,53 +300,51 @@ export async function compileContent(
         remarkFrontmatter,
         remarkGfm,
         ...config.markdown.remarkPlugins,
-        ...frontmatterPlugins,
+        format === 'md'
+          ? () => readFrontmatter
+          : [
+              remarkMdxFrontmatter,
+              {
+                default: analysis.frontmatter,
+                parsers: { yaml: parseFrontmatter },
+              },
+            ],
         analyze,
       ],
       rehypePlugins: [
-        // Markdown 的 HTML 块需要先解析成 HAST，mdx 模式下 HTML 本身就是 JSX。
         ...(format === 'md' ? [rehypeRaw] : []),
         ...(config.markdown.highlight ? [rehypeHighlight] : []),
         ...config.markdown.rehypePlugins,
-        analyzeHtml,
+        () => analyzeHtml,
       ],
     },
   );
 
-  const code = String(result);
-
-  for (const key of ['title', 'description'] as const) {
-    if (
-      analysis.frontmatter[key] !== undefined &&
-      typeof analysis.frontmatter[key] !== 'string'
-    ) {
-      throw new Error(`Frontmatter ${key} must be a string: ${filePath}`);
-    }
-  }
+  const { frontmatter, heading, hasContent, sections } = analysis;
   const name = basename(filePath, extname(filePath));
   const title =
-    typeof analysis.frontmatter.title === 'string'
-      ? analysis.frontmatter.title
-      : analysis.heading || (name === 'index' ? (config.title ?? name) : name);
+    frontmatter.title ??
+    (heading || (name === 'index' ? (config.title ?? name) : name));
   const page: ContentPage = {
     url,
     filePath,
     title,
-    description: analysis.frontmatter.description as string | undefined,
-    frontmatter: analysis.frontmatter,
-    hasContent: analysis.hasContent,
+    description: frontmatter.description,
+    frontmatter,
+    hasContent,
   };
+
   const separator = filePath.lastIndexOf('/');
   const directory = separator < 0 ? '' : filePath.slice(0, separator);
   const search =
-    config.search && analysis.hasContent
-      ? analysis.sections.map(section => ({
+    config.search && hasContent
+      ? sections.map(section => ({
           ...section,
           title,
           directory,
           text: section.heading
             ? section.text
-            : [analysis.frontmatter.description, section.text]
+            : [frontmatter.description, section.text]
                 .filter(Boolean)
                 .join(' '),
         }))
@@ -368,7 +352,7 @@ export async function compileContent(
 
   return {
     page,
-    code,
+    code: String(result),
     assets,
     search,
   };

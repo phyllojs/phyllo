@@ -79,22 +79,34 @@ test('标题与内容状态', async () => {
   });
 });
 
-test('frontmatter 校验', async () => {
-  await expect(
+test.each(['md', 'mdx'])('frontmatter 校验（%s）', async format => {
+  const file = `example.${format}`;
+  const compile = (value: string) =>
     compileContent(
       project,
-      '/site/content/example.mdx',
-      ['---', 'title: 1', '---', ''].join('\n'),
-    ),
-  ).rejects.toThrow('Frontmatter title must be a string: example.mdx');
+      `/site/content/${file}`,
+      ['---', value, '---', ''].join('\n'),
+    );
 
-  await expect(
-    compileContent(
-      project,
-      '/site/content/example.mdx',
-      ['---', '- a', '---', ''].join('\n'),
-    ),
-  ).rejects.toThrow('Frontmatter must be an object: example.mdx');
+  await expect(compile('title: 1')).rejects.toThrow(
+    `Frontmatter title must be a string: ${file}`,
+  );
+
+  await expect(compile('description: false')).rejects.toThrow(
+    `Frontmatter description must be a string: ${file}`,
+  );
+
+  await expect(compile('- a')).rejects.toThrow(
+    `Frontmatter must be an object: ${file}`,
+  );
+});
+
+test('仅 MDX 导出 frontmatter', async () => {
+  const md = await compileContent(project, '/site/content/example.md', '');
+  const mdx = await compileContent(project, '/site/content/example.mdx', '');
+
+  expect(md.code).not.toContain('export const frontmatter');
+  expect(mdx.code).toContain('export const frontmatter');
 });
 
 test('Markdown 中的 HTML', async () => {
