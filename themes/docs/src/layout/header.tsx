@@ -8,7 +8,8 @@ import { useDocs } from '../hooks/use-docs';
  * 站点头部：品牌、主导航、搜索、明暗切换、语言与外链。
  */
 export function Header() {
-  const { site, page, home, nav, activeNav, languages, text } = useDocs();
+  const { site, page, home, nav, activeNav, languages, search, text } =
+    useDocs();
 
   return (
     <header className="docs-header">
@@ -63,7 +64,7 @@ export function Header() {
         </nav>
       ) : null}
       <div className="header-actions">
-        <Search />
+        {search && <Search search={search} />}
         <ColorSchemeToggle dark={text.dark} light={text.light} />
         {languages.length > 1 && (
           <Dropdown label={text.language} icon={<Icon name="language" />}>

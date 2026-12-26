@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
 
-import { useAlgolia } from '../../hooks/use-algolia';
+import type { DocsSearch } from '../../hooks/docs-data';
 import { useDocs } from '../../hooks/use-docs';
-import { useLocalSearch } from '../../hooks/use-local-search';
+import { useDocsSearch } from '../../hooks/use-docs-search';
 import { Icon } from '../icon';
 
 import './style.css';
@@ -36,31 +36,15 @@ function SearchText({ value, terms }: { value: string; terms: string[] }) {
 /**
  * 搜索入口按钮与结果对话框，本地索引与 Algolia 共用同一界面。
  */
-export function Search() {
-  const { text, lang, searchDirectory, search } = useDocs();
+export function Search({ search }: { search: DocsSearch }) {
+  const { text } = useDocs();
   const [query, setQuery] = useState('');
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const keyboard = useRef(false);
   const [open, setOpen] = useState(false);
-  const algolia =
-    search && search.provider === 'algolia' ? search.options : undefined;
-  const localSearch = useLocalSearch(
-    search && search.provider === 'local' ? query : '',
-    {
-      directory: searchDirectory,
-    },
-  );
-  const algoliaSearch = useAlgolia(algolia ? query : '', algolia, {
-    lang,
-  });
-  const { results, isLoading, error, retry } = algolia
-    ? algoliaSearch
-    : localSearch;
-
-  if (search === false) {
-    return null;
-  }
+  const keyword = query.trim();
+  const { results, isLoading, failed, retry } = useDocsSearch(keyword, search);
 
   return (
     <>
@@ -158,14 +142,14 @@ export function Search() {
         <div className="search-results" aria-busy={isLoading}>
           {isLoading ? (
             <p role="status">{text.searchLoading}</p>
-          ) : error ? (
+          ) : failed ? (
             <p role="status">
               {text.searchFailed}{' '}
               <button className="header-control" type="button" onClick={retry}>
                 {text.retry}
               </button>
             </p>
-          ) : !query.trim() ? (
+          ) : !keyword ? (
             <p role="status">{text.searchHint}</p>
           ) : results.length ? (
             <ul>

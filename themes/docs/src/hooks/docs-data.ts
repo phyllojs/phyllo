@@ -1,8 +1,7 @@
 import type { ContentPage, Frontmatter, PageData, SiteData } from 'phyllo';
 
-import { type LinkIcon, LINK_ICON_LABELS } from '../components/icon';
-
-import type { AlgoliaOptions } from './use-algolia';
+import { LINK_ICON_LABELS, type LinkIcon } from '../components/icon';
+import type { AlgoliaOptions } from './algolia';
 
 /**
  * 页面布局：首页、文档、普通页面，或 false 表示不输出布局外壳。
