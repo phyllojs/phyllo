@@ -122,13 +122,26 @@ test('静态目录前缀', () => {
   }
 });
 
+test('配置默认导出', () => {
+  class Site {
+    theme = 'phyllo-theme-example';
+  }
+
+  expect(resolveConfig(new Site()).theme).toBe('phyllo-theme-example');
+
+  expect(() => resolveConfig(undefined)).toThrow(
+    'phyllo.config.ts must export a configuration object by default.',
+  );
+  expect(() => resolveConfig({})).toThrow('theme must be a package name.');
+});
+
 test('类型以外的配置约束', () => {
   expect(() =>
     resolveConfig({ theme: 'phyllo-theme-example', lang: 'not a tag' }),
   ).toThrow('Invalid language tag: not a tag.');
 
   expect(() =>
-    resolveConfig({ theme: 'phyllo-theme-example', lang: ['en'] } as never),
+    resolveConfig({ theme: 'phyllo-theme-example', lang: ['en'] }),
   ).toThrow('lang must be a string.');
 
   expect(() => resolveConfig({ theme: '' })).toThrow(
@@ -140,59 +153,61 @@ test('类型以外的配置约束', () => {
   );
 
   expect(() =>
-    resolveConfig({ theme: 'phyllo-theme-example', head: null } as never),
+    resolveConfig({ theme: 'phyllo-theme-example', head: null }),
   ).toThrow('head must be an object.');
 
   expect(() =>
-    resolveConfig({ theme: 'phyllo-theme-example', title: 1 } as never),
+    resolveConfig({ theme: 'phyllo-theme-example', title: 1 }),
   ).toThrow('title must be a string.');
 
   expect(() =>
-    resolveConfig({ theme: 'phyllo-theme-example', description: {} } as never),
+    resolveConfig({ theme: 'phyllo-theme-example', description: {} }),
   ).toThrow('description must be a string.');
 
-  expect(() =>
-    resolveConfig({ theme: 'phyllo-theme-example', redirects: null } as never),
-  ).toThrow('redirects must be an object.');
+  for (const redirects of [null, new Map([['/old', '/']])]) {
+    expect(() =>
+      resolveConfig({ theme: 'phyllo-theme-example', redirects }),
+    ).toThrow('redirects must be an object.');
+  }
 
   expect(() =>
     resolveConfig({
       theme: 'phyllo-theme-example',
       redirects: { '/a': null },
-    } as never),
+    }),
   ).toThrow('redirects["/a"] must be a string.');
 
   expect(() =>
-    resolveConfig({ theme: 'phyllo-theme-example', search: null } as never),
+    resolveConfig({ theme: 'phyllo-theme-example', search: null }),
   ).toThrow('search must be a boolean.');
 
   expect(() =>
-    resolveConfig({ theme: 'phyllo-theme-example', content: null } as never),
+    resolveConfig({ theme: 'phyllo-theme-example', content: null }),
   ).toThrow('content must be a string.');
 
   expect(() =>
-    resolveConfig({ theme: 'phyllo-theme-example', outdir: null } as never),
+    resolveConfig({ theme: 'phyllo-theme-example', outdir: null }),
   ).toThrow('outdir must be a string.');
 
   expect(() =>
-    resolveConfig({ theme: 'phyllo-theme-example', markdown: null } as never),
+    resolveConfig({ theme: 'phyllo-theme-example', markdown: null }),
   ).toThrow('markdown must be an object.');
 
   expect(() =>
     resolveConfig({
       theme: 'phyllo-theme-example',
       markdown: { highlight: null },
-    } as never),
+    }),
   ).toThrow('markdown.highlight must be a boolean.');
 
   expect(() =>
     resolveConfig({
       theme: 'phyllo-theme-example',
       markdown: { remarkPlugins: null },
-    } as never),
+    }),
   ).toThrow('markdown.remarkPlugins must be an array.');
 
-  expect(() => resolveConfig({ theme: null } as never)).toThrow(
+  expect(() => resolveConfig({ theme: null })).toThrow(
     'theme must be a package name.',
   );
 });

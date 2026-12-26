@@ -179,9 +179,8 @@ function useTheme(name: string) {
   return writeFile(
     join(root, 'phyllo.config.ts'),
     [
-      `import { defineConfig } from '@phyllo/core';`,
       ``,
-      `export default defineConfig({ theme: ${JSON.stringify(name)} });`,
+      `export default { theme: ${JSON.stringify(name)} };`,
       ``,
     ].join('\n'),
   );
@@ -870,9 +869,8 @@ try {
   await writeFile(
     join(root, 'phyllo.config.ts'),
     [
-      "import { defineConfig } from '@phyllo/core';",
       '',
-      "export default defineConfig({ theme: 'theme-conflict', outdir: 'conflict-theme/media' });",
+      "export default { theme: 'theme-conflict', outdir: 'conflict-theme/media' };",
       '',
     ].join('\n'),
   );
@@ -920,9 +918,8 @@ try {
   await writeFile(
     join(exampleSite, 'phyllo.config.ts'),
     [
-      "import { defineConfig } from '@phyllo/core';",
       '',
-      "export default defineConfig({ theme: 'theme-example' });",
+      "export default { theme: 'theme-example' };",
       '',
     ].join('\n'),
   );

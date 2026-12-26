@@ -1,6 +1,6 @@
-import { defineConfig } from '@phyllo/core';
+import type { Config } from '@phyllo/core';
 
-export default defineConfig({
+export default {
   theme: 'phyllo-theme-docs',
   title: 'Phyllo',
   description: '使用 Markdown 与 MDX 编写文档站和博客，并用 Bun 预览和构建。',
@@ -14,4 +14,4 @@ export default defineConfig({
   redirects: {
     '/': '/zh',
   },
-});
+} satisfies Config;

@@ -22,6 +22,7 @@ export function verifyProject(root: string): Project {
       outdir: 'dist',
       head: {},
       redirects: {},
+      static: {},
       search: false,
       markdown: { highlight: false, remarkPlugins: [], rehypePlugins: [] },
     },

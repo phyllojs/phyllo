@@ -16,14 +16,9 @@ const HEAD_TAGS = new Set<string>([
   'noscript',
 ]);
 
-/**
- * 判断值是否为普通对象。
- *
- * @param value - 待判断的值。
- * @returns 值是对象且不是数组时为 `true`。
- */
+/** 排除数组、Map 等无法按配置字段读取的值。 */
 function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+  return Object.prototype.toString.call(value) === '[object Object]';
 }
 
 /**
@@ -45,8 +40,6 @@ export interface Config extends SiteData {
   theme: string;
   /** 按配置顺序追加 head 标签，不与主题输出的标签合并或去重。 */
   head?: HeadConfig;
-  /** 主题没有设置 HTML 语言标签时使用的缺省值。 */
-  lang?: string;
   /** 页面地址之间的跳转映射。 */
   redirects?: Record<string, string>;
   /** 内容目录，相对于站点根目录。 */
@@ -63,40 +56,14 @@ export interface Config extends SiteData {
   };
 }
 
-/**
- * 为配置提供编辑器提示，不做运行时处理。
- *
- * @param config - 站点配置。
- * @returns 原样返回的站点配置。
- */
-export function defineConfig(config: Config): Config {
-  return config;
-}
+/** 校验站点配置文件的默认导出，开发和构建时不会执行 TypeScript 类型检查。 */
+function validateConfig(value: unknown): asserts value is Config {
+  if (!isObject(value)) {
+    throw new Error(
+      'phyllo.config.ts must export a configuration object by default.',
+    );
+  }
 
-/**
- * 补齐默认值后的站点配置。
- */
-export interface ResolvedConfig extends Config {
-  head: HeadConfig;
-  redirects: Record<string, string>;
-  search: boolean;
-  content: string;
-  outdir: string;
-  markdown: {
-    highlight: boolean;
-    remarkPlugins: NonNullable<CompileOptions['remarkPlugins']>;
-    rehypePlugins: NonNullable<CompileOptions['rehypePlugins']>;
-  };
-}
-
-/**
- * 校验配置中类型系统无法表达的约束，并补齐缺省值。
- *
- * @param value - 用户配置。
- * @returns 补齐默认值后的配置。
- * @throws 语言标签不合法、主题不是包名或字段类型不正确时抛出错误。
- */
-export function resolveConfig(value: Config): ResolvedConfig {
   if (value.lang !== undefined) {
     if (typeof value.lang !== 'string') {
       invalid('lang', 'a string');
@@ -193,20 +160,19 @@ export function resolveConfig(value: Config): ResolvedConfig {
       invalid('markdown.highlight', 'a boolean');
     }
 
-    if (
-      value.markdown.remarkPlugins !== undefined &&
-      !Array.isArray(value.markdown.remarkPlugins)
-    ) {
-      invalid('markdown.remarkPlugins', 'an array');
-    }
+    for (const name of ['remarkPlugins', 'rehypePlugins']) {
+      const plugins = value.markdown[name];
 
-    if (
-      value.markdown.rehypePlugins !== undefined &&
-      !Array.isArray(value.markdown.rehypePlugins)
-    ) {
-      invalid('markdown.rehypePlugins', 'an array');
+      if (plugins !== undefined && !Array.isArray(plugins)) {
+        invalid(`markdown.${name}`, 'an array');
+      }
     }
   }
+}
+
+/** 补齐配置默认值。 */
+export function resolveConfig(value: unknown) {
+  validateConfig(value);
 
   return {
     ...value,

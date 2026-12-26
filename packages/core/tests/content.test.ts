@@ -23,6 +23,7 @@ const project: Project = {
     outdir: 'dist',
     head: {},
     redirects: {},
+    static: {},
     search: true,
     markdown: { highlight: false, remarkPlugins: [], rehypePlugins: [] },
   },

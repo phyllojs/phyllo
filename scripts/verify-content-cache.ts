@@ -193,16 +193,15 @@ try {
   await writeFile(
     join(site, 'phyllo.config.ts'),
     [
-      "import { defineConfig } from '@phyllo/core';",
       '',
       `const options = await Bun.file(${JSON.stringify(options)}).json();`,
       '',
-      'export default defineConfig({',
+      'export default {',
       "  theme: 'phyllo-theme-docs',",
       '  title: options.title,',
       '  search: options.search,',
       '  markdown: { highlight: options.highlight },',
-      '});',
+      '};',
       '',
     ].join('\n'),
   );

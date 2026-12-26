@@ -8,12 +8,7 @@ import { resolvePath } from '../utils/fs';
 import { importFresh } from '../utils/module';
 import { isWithin } from '../utils/path';
 
-import {
-  type Config,
-  type ResolvedConfig,
-  resolveConfig,
-  resolveHead,
-} from './index';
+import { resolveConfig, resolveHead } from './index';
 
 /** 保留缺失的站点目录路径，开发服务可在目录创建后重试。 */
 export class MissingDirectoryError extends Error {
@@ -38,7 +33,7 @@ export interface Project {
   /** .phyllo 工作目录，存放生成的入口、类型声明和 Bun 配置。 */
   workDir: string;
   /** 补齐默认值后的站点配置。 */
-  config: ResolvedConfig;
+  config: ReturnType<typeof resolveConfig>;
   /** 配置文件内容哈希，用于判断能否复用编译缓存。 */
   configHash: string;
   /** 配置声明的 head 标签。 */
@@ -119,17 +114,7 @@ export async function loadProject(directory = '.'): Promise<Project> {
     inputs,
   } = await importFresh(configFile);
 
-  if (
-    !value ||
-    typeof value !== 'object' ||
-    !('theme' in value) ||
-    typeof value.theme !== 'string'
-  ) {
-    throw new Error(
-      'phyllo.config.ts must export a config with a theme package name.',
-    );
-  }
-  const resolved = resolveConfig(value as Config);
+  const resolved = resolveConfig(value);
   const content = await resolvePath(resolve(root, resolved.content));
   const outdir = await resolvePath(resolve(root, resolved.outdir));
 

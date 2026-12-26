@@ -443,12 +443,11 @@ try {
   await writeFile(
     join(reuseRoot, 'phyllo.config.ts'),
     [
-      "import { defineConfig } from '@phyllo/core';",
       '',
-      'export default defineConfig({',
+      'export default {',
       "  theme: 'phyllo-theme-docs',",
       "  title: 'Reuse',",
-      '});',
+      '};',
       '',
     ].join('\n'),
   );
@@ -543,12 +542,11 @@ try {
   await writeFile(
     join(siblingRoot, 'phyllo.config.ts'),
     [
-      "import { defineConfig } from '@phyllo/core';",
       '',
-      'export default defineConfig({',
+      'export default {',
       "  theme: 'phyllo-theme-docs',",
       "  title: 'Sibling',",
-      '});',
+      '};',
       '',
     ].join('\n'),
   );
@@ -608,12 +606,11 @@ try {
   await writeFile(
     join(conflictRoot, 'phyllo.config.ts'),
     [
-      "import { defineConfig } from '@phyllo/core';",
       '',
-      'export default defineConfig({',
+      'export default {',
       "  theme: 'phyllo-theme-docs',",
       "  title: 'Conflict',",
-      '});',
+      '};',
       '',
     ].join('\n'),
   );
@@ -859,13 +856,12 @@ try {
         await writeFile(
           join(site, 'phyllo.config.ts'),
           [
-            "import { defineConfig } from '@phyllo/core';",
             "import options from './dist/source/config.json';",
             '',
-            'export default defineConfig({',
+            'export default {',
             "  theme: 'phyllo-theme-docs',",
             '  title: options.title,',
-            '});',
+            '};',
             '',
           ].join('\n'),
         );
@@ -885,15 +881,14 @@ try {
         await writeFile(
           join(site, 'phyllo.config.ts'),
           [
-            "import { defineConfig } from '@phyllo/core';",
             "import options from './dist/source/config.json';",
             '',
             `process.chdir(${JSON.stringify(site)});`,
             '',
-            'export default defineConfig({',
+            'export default {',
             "  theme: 'phyllo-theme-docs',",
             '  title: options.title,',
-            '});',
+            '};',
             '',
           ].join('\n'),
         );
@@ -914,12 +909,11 @@ try {
     await writeFile(
       join(site, 'phyllo.config.ts'),
       [
-        "import { defineConfig } from '@phyllo/core';",
         '',
-        'export default defineConfig({',
+        'export default {',
         "  theme: 'phyllo-theme-docs',",
         "  title: 'Input',",
-        '});',
+        '};',
         '',
       ].join('\n'),
     );
@@ -963,12 +957,11 @@ try {
   await writeFile(
     join(hiddenRoot, 'phyllo.config.ts'),
     [
-      "import { defineConfig } from '@phyllo/core';",
       '',
-      'export default defineConfig({',
+      'export default {',
       "  theme: 'phyllo-theme-docs',",
       "  title: 'Hidden',",
-      '});',
+      '};',
       '',
     ].join('\n'),
   );
@@ -1025,12 +1018,11 @@ try {
   await writeFile(
     join(duplicateRoot, 'phyllo.config.ts'),
     [
-      "import { defineConfig } from '@phyllo/core';",
       '',
-      'export default defineConfig({',
+      'export default {',
       "  theme: 'phyllo-theme-docs',",
       "  title: 'Duplicate',",
-      '});',
+      '};',
       '',
     ].join('\n'),
   );
@@ -1093,12 +1085,11 @@ try {
   await writeFile(
     join(originalRoot, 'phyllo.config.ts'),
     [
-      "import { defineConfig } from '@phyllo/core';",
       '',
-      'export default defineConfig({',
+      'export default {',
       "  theme: 'phyllo-theme-docs',",
       "  title: 'Original',",
-      '});',
+      '};',
       '',
     ].join('\n'),
   );
@@ -1157,12 +1148,11 @@ try {
   await writeFile(
     join(brokenRoot, 'phyllo.config.ts'),
     [
-      "import { defineConfig } from '@phyllo/core';",
       '',
-      'export default defineConfig({',
+      'export default {',
       "  theme: 'phyllo-theme-docs',",
       "  title: 'Broken',",
-      '});',
+      '};',
       '',
     ].join('\n'),
   );
@@ -1225,12 +1215,11 @@ try {
   await writeFile(
     join(prefixRoot, 'phyllo.config.ts'),
     [
-      "import { defineConfig } from '@phyllo/core';",
       '',
-      'export default defineConfig({',
+      'export default {',
       "  theme: 'phyllo-theme-docs',",
       "  title: 'Prefix',",
-      '});',
+      '};',
       '',
     ].join('\n'),
   );
@@ -1269,13 +1258,12 @@ try {
   await writeFile(
     join(caseRoot, 'phyllo.config.ts'),
     [
-      "import { defineConfig } from '@phyllo/core';",
       '',
-      'export default defineConfig({',
+      'export default {',
       "  theme: 'phyllo-theme-docs',",
       "  title: 'Case',",
       "  redirects: { '/A': '/a' },",
-      '});',
+      '};',
       '',
     ].join('\n'),
   );

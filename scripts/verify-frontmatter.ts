@@ -101,15 +101,14 @@ try {
   await write(
     join(root, 'phyllo.config.ts'),
     [
-      "import { defineConfig } from '@phyllo/core';",
       "import plugin from './plugin';",
       '',
-      'export default defineConfig({',
+      'export default {',
       "  theme: 'phyllo-theme-docs',",
       "  title: 'Probe',",
       "  description: 'Probe',",
       '  markdown: { remarkPlugins: [plugin] },',
-      '});',
+      '};',
       '',
     ].join('\n'),
   );

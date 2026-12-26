@@ -14,7 +14,6 @@ import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 
 import { type PageData, type Resources, searchIndexPath } from 'phyllo';
 
-import type { ResolvedConfig } from '../config';
 import {
   type Project,
   assertBundleInputsOutsideOutdir,
@@ -117,7 +116,7 @@ export interface BuildOptions {
  * @param config - 补齐默认值后的站点配置。
  * @returns 配置值签名，无法确认等价时为 `undefined`。
  */
-function configSignature(config: ResolvedConfig): string | undefined {
+function configSignature(config: Project['config']): string | undefined {
   const { markdown, ...rest } = config;
   const { remarkPlugins, rehypePlugins, ...options } = markdown;
 

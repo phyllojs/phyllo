@@ -41,15 +41,14 @@ function writeFragment(path: string, marker: string) {
  */
 function settings(content: string, outdir?: string) {
   return [
-    "import { defineConfig } from '@phyllo/core';",
     '',
-    'export default defineConfig({',
+    'export default {',
     "  theme: 'phyllo-theme-docs',",
     "  title: 'Probe',",
     "  description: 'Dev probe',",
     `  content: '${content}',`,
     ...(outdir === undefined ? [] : [`  outdir: '${outdir}',`]),
-    '});',
+    '};',
     '',
   ].join('\n');
 }
