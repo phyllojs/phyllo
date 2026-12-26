@@ -1,11 +1,9 @@
 import {
   type BunPlugin,
   type HTMLBundle,
-  type ImportKind,
   argv,
   file,
   hash,
-  resolveSync,
   serve,
   write,
 } from 'bun';
@@ -17,7 +15,12 @@ import type { HeadTag } from 'phyllo';
 import { find, hastToReact, html } from 'property-information';
 
 import { type BuildSources, type SiteBuild, collectStaticFiles, createBuild } from '../build';
-import { ASSET_MODULE, assetModule } from '../build/assets';
+import {
+  ASSET_MODULE,
+  assetModule,
+  loadDevCss,
+  resolveAsset,
+} from '../build/assets';
 import { resolveSiteRuntime } from '../build/plugin';
 import {
   ContentCompileError,
@@ -28,7 +31,6 @@ import { loadContent } from '../content/compile';
 import { writeIfChanged } from '../utils/fs';
 import { isWithin } from '../utils/path';
 
-import { assetModulePath, assetSources } from './assets';
 import { contentBridgePath, contentSources } from './content';
 
 import type { DevOptions } from './index';
@@ -52,6 +54,11 @@ interface DevServerState {
 
 const state: DevServerState = { dirty: false, closed: false };
 
+const ROOT = process.cwd();
+
+// 区分 JS 导入的地址模块与 CSS 引用的原始图片。
+const ASSET_SUFFIX = '?phyllo';
+
 /** 目录或文件可能已被替换，和静态扫描一样只接受普通文件。 */
 function isRegularFile(path: string) {
   try {
@@ -63,30 +70,6 @@ function isRegularFile(path: string) {
 
 /** 桥接目标模块的命名空间。 */
 const CONTENT_NAMESPACE = 'phyllo-content';
-
-/**
- * 生成资源模块文件：导入结果指向统一的内容哈希地址。
- *
- * @param source - 资源文件的绝对路径。
- * @returns 生成模块的绝对路径。
- * @throws 资源文件不存在时抛出错误。
- */
-async function assetModuleFile(source: string): Promise<string> {
-  if (!(await file(source).exists())) {
-    throw new Error(`Cannot find asset: ${source}`);
-  }
-  const build = state.build!;
-  const generated = assetModulePath(build.project.workDir, source);
-
-  assetSources.add(source);
-
-  await writeIfChanged(
-    generated,
-    await assetModule(build.project, source, build.files),
-  );
-
-  return generated;
-}
 
 /**
  * 生成内容桥接模块：导出目标带编译结果哈希。
@@ -119,20 +102,6 @@ async function contentBridgeFile(source: string): Promise<string> {
 }
 
 /**
- * 判断导入类型是否由 JavaScript 发起，CSS 的 url() 与 @import 保持原生处理。
- *
- * @param kind - 导入类型。
- * @returns 由 JavaScript 发起时为 `true`。
- */
-function isJavaScriptImport(kind: ImportKind) {
-  return (
-    kind === 'import-statement' ||
-    kind === 'dynamic-import' ||
-    kind === 'require-call'
-  );
-}
-
-/**
  * HTML 属性名到 React DOM 属性名的映射。
  *
  * Bun 开发服务器生成的 head 标签使用 HTML 属性名，React 只接受别名形式；
@@ -155,11 +124,7 @@ export function reactAttribute(name: string, value: string) {
 }
 
 /**
- * 开发热更新插件：内容经桥接模块加载，资源统一到内容哈希地址。
- *
- * 模块解析全部交给打包器（条件、作用域、浏览器映射与扩展名替换）；`#` 映射的
- * 图片为统一内容哈希地址，仍按运行时条件解析。HMR 由 Bun 的文件监听驱动：桥接
- * 模块随编译结果更新，图片生成模块随资源内容更新。
+ * 开发热更新插件，复用已编译的正文，图片统一到内容哈希地址。
  *
  * 插件在构建就绪后才会加载模块：首次构建失败时客户端入口是空模块，不会触发
  * 这些解析与加载钩子，生成函数里的构建状态因此可以直接使用。
@@ -167,7 +132,11 @@ export function reactAttribute(name: string, value: string) {
 export default {
   name: 'phyllo',
   setup(builder) {
-    resolveSiteRuntime(builder, process.cwd());
+    resolveSiteRuntime(builder, ROOT);
+
+    builder.onLoad({ filter: /\.css$/ }, args =>
+      loadDevCss(args, state.build!),
+    );
 
     // 桥接目标使用独立命名空间加载，避免与页面模块的身份过滤器重叠。
     builder.onResolve({ filter: /\?phyllo-content=/ }, args => ({
@@ -210,32 +179,28 @@ export default {
       };
     });
 
-    // `#` 导入的图片统一到内容哈希地址，其余说明符交给打包器原生解析。
-    builder.onResolve({ filter: /^#/ }, args => {
-      if (!isJavaScriptImport(args.kind)) {
-        return;
+    builder.onResolve({ filter: ASSET_MODULE }, args => {
+      const { kind, importer, path } = args;
+
+      // Bun 热更新入口和地址模块本身都引用原始文件。
+      if (kind === 'entry-point-build' || importer === path + ASSET_SUFFIX) {
+        return { path };
       }
+      const source = resolveAsset(args);
 
-      try {
-        const resolved = resolveSync(args.path, args.resolveDir);
-
-        if (!ASSET_MODULE.test(resolved)) {
-          return;
-        }
-        return assetModuleFile(resolved).then(path => ({ path }));
-      } catch {
-        // 解析不了的说明符交给打包器报错。
-        return;
+      if (source) {
+        return { path: source + ASSET_SUFFIX };
       }
     });
 
-    // 主题从 JS 导入的图片重定向到生成模块，资源变化时以文件更新驱动热更新。
-    builder.onResolve({ filter: ASSET_MODULE }, async args => {
-      if (!isJavaScriptImport(args.kind)) {
-        return;
-      }
+    builder.onLoad({ filter: /\?phyllo$/ }, async ({ path }) => {
+      const source = path.slice(0, -ASSET_SUFFIX.length);
+      const code = await assetModule(source, state.build!);
+
+      // 让 Bun 跟踪原图并在变化时重新生成哈希地址。
       return {
-        path: await assetModuleFile(resolveSync(args.path, args.resolveDir)),
+        contents: `import ${JSON.stringify(source)};\n${code}`,
+        loader: 'js',
       };
     });
   },
@@ -708,16 +673,6 @@ async function startServer(directory: string, options: DevOptions) {
               await contentBridgeFile(source);
             } catch (error) {
               // 主动刷新失败时保留上次可用的桥接，错误由服务端构建与打包器在引用时报告。
-              console.error(error);
-            }
-          }
-
-          // 生成资源模块按各自的源文件刷新，缺失时保留登记，恢复后继续刷新。
-          for (const source of assetSources) {
-            try {
-              await assetModuleFile(source);
-            } catch (error) {
-              // 资源暂缺或生成失败时保留登记并输出诊断，等待下次重建。
               console.error(error);
             }
           }

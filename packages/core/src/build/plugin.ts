@@ -1,10 +1,12 @@
-import { type BunPlugin, type PluginBuilder, resolveSync } from 'bun';
+import { type BunPlugin, type PluginBuilder } from 'bun';
 
 import type { Project } from '../config/project';
 import { logicalContentFile } from '../content';
 import { type createCompiler, loadContent } from '../content/compile';
+import { ASSET_MODULE, assetModule, resolveAsset } from './assets';
 
-import { ASSET_MODULE, ASSET_NAMESPACE, assetModule } from './assets';
+/** 区分图片的 JS 包装模块和 CSS 引用的原文件。 */
+const ASSET_NAMESPACE = 'phyllo-asset';
 
 /** 主题、正文和渲染入口共用站点的运行时，条件导出由 Bun 按构建目标选择。 */
 export function resolveSiteRuntime(builder: PluginBuilder, root: string) {
@@ -42,13 +44,9 @@ export interface ContentPluginOptions {
  * @returns Bun 构建插件。
  */
 export function contentPlugin(options: ContentPluginOptions): BunPlugin {
-  const {
-    project,
-    compile,
-    files,
-    directories = new Map<string, string>(),
-    server = false,
-  } = options;
+  const { project, directories = new Map<string, string>() } = options;
+  // 两端共享本轮图片读取结果，确保同一源文件只产生一个地址。
+  const assets = new Map<string, Promise<string>>();
 
   return {
     name: 'phyllo',
@@ -60,47 +58,38 @@ export function contentPlugin(options: ContentPluginOptions): BunPlugin {
         contents: (
           await loadContent(
             logicalContentFile(path, directories),
-            compile,
-            files,
+            options.compile,
+            options.files,
           )
         ).code,
         loader: 'jsx',
       }));
-
-      // 主题从 JS 导入的图片统一走内容哈希地址，CSS 的 url() 保持 Bun 的处理。
-      build.onResolve({ filter: ASSET_MODULE }, args => {
-        if (
-          args.kind !== 'import-statement' &&
-          args.kind !== 'dynamic-import' &&
-          args.kind !== 'require-call'
-        ) {
-          return;
-        }
-        // 包装模块使用独立虚拟路径，避免与 CSS 引用的同一文件共用模块身份。
-        return {
-          path: `${resolveSync(args.path, args.resolveDir)}?phyllo-asset`,
-          namespace: ASSET_NAMESPACE,
-        };
-      });
-
-      build.onLoad(
-        { filter: /.*/, namespace: ASSET_NAMESPACE },
-        async ({ path }) => ({
-          contents: await assetModule(
-            project,
-            path.replace(/\?phyllo-asset$/, ''),
-            files,
-          ),
-          loader: 'js',
-        }),
-      );
-
-      if (server) {
+      if (options.server) {
         build.onLoad({ filter: /\.css$/ }, () => ({
           contents: 'export default {};',
           loader: 'js',
         }));
       }
+
+      build.onResolve({ filter: ASSET_MODULE }, args => {
+        const path = resolveAsset(args);
+
+        if (path) {
+          return { path, namespace: ASSET_NAMESPACE };
+        }
+      });
+
+      build.onLoad(
+        { filter: /.*/, namespace: ASSET_NAMESPACE },
+        async ({ path }) => {
+
+          const contents = await assets.getOrInsertComputed(path, source =>
+            assetModule(source, options),
+          );
+
+          return { contents, loader: 'js' };
+        },
+      );
     },
   };
 }

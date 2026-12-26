@@ -1,5 +1,12 @@
 import { existsSync } from 'node:fs';
-import { dirname, isAbsolute, join, relative, sep } from 'node:path';
+import { dirname, extname, isAbsolute, join, relative, sep } from 'node:path';
+
+import { hash } from 'bun';
+
+/** Markdown 附件和模块导入的资源共用同一套输出路径。 */
+export function mediaPath(source: string, bytes: ArrayBuffer) {
+  return `_phyllo/media/${hash(bytes).toString(16)}${extname(source)}`;
+}
 
 /**
  * 向上查找包含 package.json 的目录。

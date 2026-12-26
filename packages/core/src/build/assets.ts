@@ -1,38 +1,84 @@
-import { file, hash } from 'bun';
 import { realpath } from 'node:fs/promises';
-import { extname } from 'node:path';
 
-import { type Project, assertInputOutsideOutdir } from '../config/project';
+import {
+  file,
+  type OnLoadArgs,
+  type OnLoadResult,
+  type OnResolveArgs,
+  resolveSync,
+} from 'bun';
+
+import { assertInputOutsideOutdir } from '../config/project';
+import type { ContentPluginOptions } from './plugin';
+import { fileUrl } from '../routing/routes';
+import { mediaPath } from '../utils/path';
+
+type AssetLoader = Pick<ContentPluginOptions, 'project' | 'files'>;
 
 /** 通过模块导入的静态资源扩展名。 */
 export const ASSET_MODULE = /\.(?:avif|gif|ico|jpe?g|png|svg|webp)$/i;
 
-/** 构建端资源模块的命名空间。 */
-export const ASSET_NAMESPACE = 'phyllo-asset';
+/** 只接管 JavaScript 导入，CSS 的 url() 和 @import 交给 Bun 处理。 */
+export function resolveAsset({ kind, path, resolveDir }: OnResolveArgs) {
+  if (
+    kind !== 'import-statement' &&
+    kind !== 'dynamic-import' &&
+    kind !== 'require-call'
+  ) {
+    return;
+  }
+
+  try {
+    return resolveSync(path, resolveDir);
+  } catch (error) {
+    // 缺失的导入由 Bun 定位到源文件，开发时补回文件后可以重新解析。
+    if (
+      error instanceof ResolveMessage &&
+      error.code === 'ERR_MODULE_NOT_FOUND'
+    ) {
+      return;
+    }
+    throw error;
+  }
+}
 
 /**
  * 把静态资源写入构建产物，生成导出 URL 的模块代码。
  *
  * 服务端、构建端与开发端的客户端共用同一套内容哈希地址，避免路径不一致。
  *
- * @param project - 解析后的站点工程信息。
  * @param path - 资源文件的绝对路径。
- * @param files - 收集构建产物的映射。
+ * @param loader - 当前构建的资源加载环境。
  * @returns 模块代码。
  * @throws 资源位于输出目录内时抛出错误。
  */
 export async function assetModule(
-  project: Project,
   path: string,
-  files: Map<string, Blob | string>,
+  { project, files }: AssetLoader,
 ): Promise<string> {
   assertInputOutsideOutdir(project.outdir, await realpath(path));
 
   const asset = file(path);
   const bytes = await asset.arrayBuffer();
-  const target = `_phyllo/media/${hash(bytes).toString(16)}${extname(path)}`;
+  const target = mediaPath(path, bytes);
 
   files.set(target, new Blob([bytes], { type: asset.type }));
 
-  return `export default ${JSON.stringify(`/${target}`)};`;
+  return `export default ${JSON.stringify(fileUrl(target))};`;
+}
+
+/** 开发时保留显式导入的值，普通样式仍由 Bun 热更新。 */
+export async function loadDevCss(
+  { path, with: attrs }: OnLoadArgs,
+  loader: AssetLoader,
+): Promise<OnLoadResult> {
+  // Bun 1.5 热更新时会按扩展名重新加载文本，导致组件丢失导入值。
+  if (attrs?.type === 'text') {
+    return { loader: 'text', contents: await file(path).text() };
+  }
+
+  // Bun.serve 和 Bun.build 的文件地址不同，接管时两端需要同一个 URL。
+  if (attrs?.type === 'file') {
+    return { loader: 'js', contents: await assetModule(path, loader) };
+  }
 }

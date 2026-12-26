@@ -1,76 +1,79 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { match, ok, strictEqual } from 'node:assert/strict';
+import { mkdtempDisposable, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { contentPlugin } from '../packages/core/src/build/plugin';
-import { createCompiler } from '../packages/core/src/content/compile';
+import { file, write } from 'bun';
 
-import { verifyProject } from './verify-project';
+import { build } from '../packages/core/src/build';
 
-/**
- * 验证同一张图片同时被 JS 导入和 CSS url() 引用时，浏览器构建仍然成功。
- *
- * JS 包装模块与 CSS 引用的原文件不能共用模块身份，否则 CSS 会拿到 JS 模块。
- */
-const root = await mkdtemp(join(tmpdir(), 'phyllo-asset-build-'));
+await using temp = await mkdtempDisposable(
+  join(tmpdir(), 'phyllo-asset-build-'),
+);
+const root = temp.path;
 
-try {
-  const svg = join(root, 'icon.svg');
-  const theme = join(root, 'theme.tsx');
-  const style = join(root, 'style.css');
-  const entry = join(root, 'entry.ts');
+await symlink(
+  join(import.meta.dir, '../docs/node_modules'),
+  join(root, 'node_modules'),
+);
 
-  await mkdir(join(root, 'content'), { recursive: true });
+await write(
+  join(root, 'phyllo.config.ts'),
+  "export default { theme: 'phyllo-theme-docs' };",
+);
 
-  await writeFile(
-    svg,
-    '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>\n',
-  );
+const example = 'body { color: red; }';
 
-  await writeFile(
-    theme,
-    [
-      "import icon from './icon.svg';",
-      '',
-      'export const iconUrl = icon;',
-      '',
-    ].join('\n'),
-  );
-  await writeFile(style, ".icon { background-image: url('./icon.svg'); }\n");
+await write(join(root, 'example.css'), example);
 
-  await writeFile(
-    entry,
-    [
-      "import './style.css';",
-      "import { iconUrl } from './theme';",
-      '',
-      'export { iconUrl };',
-      '',
-    ].join('\n'),
-  );
+await write(
+  join(root, 'icon.svg'),
+  '<svg xmlns="http://www.w3.org/2000/svg"/>',
+);
 
-  const project = verifyProject(root);
-  const files = new Map<string, Blob | string>();
-  const result = await Bun.build({
-    entrypoints: [entry],
-    target: 'browser',
-    outdir: join(root, 'out'),
-    plugins: [
-      contentPlugin({ project, compile: createCompiler(project), files }),
-    ],
-  });
+await write(
+  join(root, 'style.css'),
+  ".icon { background: url('./icon.svg'); }",
+);
 
-  if (!result.success) {
-    throw new AggregateError(result.logs, 'Asset build failed.');
-  }
-  const [emitted] = [...files.keys()].filter(path =>
-    path.startsWith('_phyllo/media/'),
-  );
+await write(
+  join(root, 'assets.ts'),
+  [
+    "import './style.css';",
+    "export { default as icon } from './icon.svg';",
+    "export { default as url } from './example.css' with { type: 'file' };",
+    "export { default as source } from './example.css' with { type: 'text' };",
+  ].join('\n'),
+);
 
-  if (!emitted) {
-    throw new Error('The imported asset was not emitted.');
-  }
-  console.log(`JS 与 CSS 共用资源构建通过：${emitted}`);
-} finally {
-  await rm(root, { recursive: true, force: true });
-}
+await write(
+  join(root, 'content/index.mdx'),
+  [
+    "import { icon, url, source } from '../assets';",
+    '',
+    '<a className="icon" href={url}><img src={icon} />{source}</a>',
+  ].join('\n'),
+);
+
+const { files, outdir } = await build(root);
+const html = await file(join(outdir, 'index.html')).text();
+const icon = files.find(name => name.endsWith('.svg'));
+
+ok(icon && html.includes(`src="/${icon}"`), '图片应指向已发布的文件。');
+ok(html.includes(example), '文本导入应保留 CSS 源码。');
+
+const styles = files.filter(name => name.endsWith('.css'));
+const download = styles.find(name => name.startsWith('_phyllo/example-'));
+const sheet = styles.find(name => name.startsWith('_phyllo/client-'));
+
+ok(download && html.includes(`href="/${download}"`));
+strictEqual(await file(join(outdir, download)).text(), example);
+strictEqual(styles.length, 2, '应只发布入口样式和下载文件。');
+ok(sheet && html.includes(`rel="stylesheet" href="/${sheet}"`));
+strictEqual(html.match(/rel="stylesheet"/g)?.length, 1);
+
+match(
+  await file(join(outdir, sheet)).text(),
+  /\.icon\{[^}]*data:image\/svg\+xml/,
+);
+console.log('构建资源验证通过。');
