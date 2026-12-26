@@ -7,6 +7,7 @@ import {
   hash,
   resolveSync,
   serve,
+  write,
 } from 'bun';
 import { lstatSync, watch } from 'node:fs';
 import { realpath, rm } from 'node:fs/promises';
@@ -15,7 +16,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import type { HeadTag } from 'phyllo';
 import { find, hastToReact, html } from 'property-information';
 
-import { type BuildSources, type SiteBuild, createBuild } from '../build';
+import { type BuildSources, type SiteBuild, collectStaticFiles, createBuild } from '../build';
 import { ASSET_MODULE, assetModule } from '../build/assets';
 import {
   ContentCompileError,
@@ -246,11 +247,23 @@ const ENTRY_SOURCE = [
    * 匹配到说明符后不会继续回退，避免外层插件过滤器无意匹配入口脚本。
    */
   '    <script type="module" src="client.ts"></script>',
+  '    <script type="module" src="reload.ts"></script>',
   '  </head>',
   '  <body></body>',
   '</html>',
   '',
 ].join('\n');
+
+// 等构建完成后再刷新错误页。头部、重定向和静态文件变化需要刷新所有页面。
+function reloadSource(all: boolean) {
+  return [
+    `export const reload = ${all};`,
+    'import.meta.hot.accept(({ reload }) => {',
+    "  if (reload || document.querySelector('[data-phyllo-error]')) location.reload();",
+    '});',
+    '',
+  ].join('\n');
+}
 
 const CLIENT_STUB = [
   '// 首次构建成功前占位，createBuild 会写入真正的客户端入口。',
@@ -462,6 +475,13 @@ async function startServer(directory: string, options: DevOptions) {
             const project = sources?.project;
             const content = isContentSource(changed);
             const isStatic = sources?.staticDirectories.values().some(dir => isWithin(dir, changed));
+            if (isStatic && sources && state.build && !content && !state.pending) {
+              collectStaticFiles(sources.staticDirectories, state.build).then(files => {
+                if (state.build) state.build.staticFiles = files;
+                return write(reloadEntry, reloadSource(true));
+              }).catch(reportError);
+              return;
+            }
 
             /*
              * 生成文件与输出目录按最新解析的真实范围排除，不依赖目录名形态，
@@ -711,6 +731,8 @@ async function startServer(directory: string, options: DevOptions) {
 
   const entryDir = join(root, '.phyllo', 'dev');
 
+  const reloadEntry = join(entryDir, 'reload.ts');
+  await writeIfChanged(reloadEntry, reloadSource(false));
   await writeIfChanged(join(entryDir, 'client.ts'), CLIENT_STUB);
   await writeIfChanged(join(entryDir, 'index.html'), ENTRY_SOURCE);
 
