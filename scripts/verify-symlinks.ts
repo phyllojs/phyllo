@@ -2,6 +2,7 @@ import { build, file } from 'bun';
 import {
   mkdir,
   mkdtemp,
+  realpath,
   readdir,
   rm,
   symlink,
@@ -13,7 +14,6 @@ import { join } from 'node:path';
 import { build as buildSite, createBuild } from '../packages/core/src/build';
 import { contentPlugin } from '../packages/core/src/build/plugin';
 import {
-  resolveContentDirectories,
   scanContent,
 } from '../packages/core/src/content';
 import { createCompiler } from '../packages/core/src/content/compile';
@@ -30,7 +30,7 @@ import { verifyProject } from './verify-project';
  *
  * 需要真实文件读写与打包器协作，按项目规范放在独立脚本中执行。
  */
-const root = await mkdtemp(join(tmpdir(), 'phyllo-symlinks-'));
+const root = await realpath(await mkdtemp(join(tmpdir(), 'phyllo-symlinks-')));
 const content = join(root, 'content');
 const source = join(root, 'shared/source');
 
@@ -172,7 +172,7 @@ async function writeArticles(directory: string) {
  */
 async function bundle(page: string, target: 'bun' | 'browser') {
   const project = verifyProject(root);
-  const directories = await resolveContentDirectories(project);
+  const { directories } = await scanContent(project.content);
   const entry = `${page}.entry.ts`;
 
   await writeFile(entry, `export { default } from ${JSON.stringify(page)};\n`);
@@ -277,7 +277,7 @@ async function expectDuplicateError(
   const project = verifyProject(directory);
 
   try {
-    await resolveContentDirectories(project);
+    await scanContent(project.content);
   } catch (error) {
     const message = String(error);
 
@@ -318,7 +318,7 @@ try {
   await symlink(source, join(content, 'published'));
   await symlink(join(source, 'own.md'), join(content, 'alias.md'));
 
-  const scanned = await scanContent(content);
+  const { files: scanned } = await scanContent(content);
 
   if (scanned.includes('alias.md')) {
     throw new Error('文件符号链接不应收录。');

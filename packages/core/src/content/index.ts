@@ -1,6 +1,5 @@
-import { Glob } from 'bun';
-import { lstat, realpath, stat } from 'node:fs/promises';
-import { dirname, join, relative } from 'node:path';
+import { readdir, realpath, stat } from 'node:fs/promises';
+import { dirname, join, relative, sep } from 'node:path';
 
 import type { ContentPage, SearchDocument } from 'phyllo';
 
@@ -117,100 +116,69 @@ export function findRouteConflicts(
   return [...seen.values()].filter(conflict => conflict.files.length > 1);
 }
 
-/**
- * 扫描文章文件，不编译内容；类型生成和目录索引共用。
- *
- * @param content - 内容目录的绝对路径。
- * @returns 相对于内容目录的文件路径，按字典序排列。
- */
-export async function scanContent(content: string): Promise<string[]> {
-  const scanned = await Array.fromAsync(
-    new Glob('**/*.{md,mdx}').scan({ cwd: content, followSymlinks: true }),
-  );
-  const files: string[] = [];
 
-  for (const file of scanned) {
-    // 跟随目录符号链接，排除文件符号链接，避免同一文件产生重复路由。
-    if ((await lstat(join(content, file))).isFile()) {
-      files.push(file);
-    }
+/** 扫描与监听共用页面收录规则，隐藏的文件和目录只供导入。 */
+export function pageFile(content: string, file: string) {
+  if (!/\.mdx?$/.test(file)) {
+    return;
   }
-  return files.sort();
+  const parts = relative(content, file).split(sep);
+
+  if (!parts.some(part => part.startsWith('.'))) {
+    return parts.join('/');
+  }
 }
 
 /**
- * 解析内容目录链接：真实目录到逻辑目录的映射。
+ * 一次遍历收集页面源文件和真实目录到逻辑目录的映射。
+ * 隐藏目录中的片段仍可导入，但不生成页面。
  *
- * 打包器按真实位置解析模块，内容编译需要按 `content/` 下的逻辑路径生成页面地址与
- * 相对链接。映射枚举 `content/` 下的全部目录，链接根目录与未参与页面扫描的片段
- * 目录同样能还原逻辑位置。同一个真实目录只能通过一个链接路径出现，否则页面地址
- * 不唯一。
- *
- * @param project - 解析后的站点工程信息。
- * @returns 真实目录到逻辑目录（绝对）的映射。
- * @throws 同一真实目录出现在多个逻辑路径时抛出错误。
+ * @param content - 内容根目录的真实路径。
+ * @throws 同一真实目录对应多个逻辑路径时抛出错误。
  */
-export async function resolveContentDirectories(
-  project: Project,
-): Promise<Map<string, string>> {
-  const directories = new Map<string, string>();
+export async function scanContent(content: string) {
+  const files: string[] = [];
+  const directories = new Map([[content, content]]);
 
-  /**
-   * 登记真实目录的逻辑位置，同一真实目录出现多个逻辑路径时直接报错。
-   *
-   * @param realDir - 真实目录路径。
-   * @param logicalDir - 逻辑目录路径。
-   * @throws 同一真实目录对应多个逻辑路径时抛出错误。
-   */
-  function register(realDir: string, logicalDir: string) {
-    const existing = directories.get(realDir);
+  function register(real: string, logical: string) {
+    const existing = directories.get(real);
 
-    if (existing !== undefined && existing !== logicalDir) {
-      const display = (path: string) => relative(project.content, path) || '.';
+    if (existing !== undefined) {
+      const display = (path: string) => relative(content, path) || '.';
 
       throw new Error(
-        `Content directory is reachable through multiple paths: ${display(existing)} and ${display(logicalDir)}. Remove one of the symbolic links.`,
+        `Content directory is reachable through multiple paths: ${display(existing)} and ${display(logical)}. Remove one of the symbolic links.`,
       );
     }
-    directories.set(realDir, logicalDir);
+    directories.set(real, logical);
   }
 
-  // 内容根目录不参与枚举，单独登记。
-  register(project.content, project.content);
+  // Map 迭代会继续访问新登记的目录，重复路径和回链在进入目录前就会报错。
+  for (const [realDir, logicalDir] of directories) {
+    const entries = await readdir(realDir, { withFileTypes: true });
 
-  /*
-   * 枚举 content 下的目录（含物理目录、隐藏目录与目录链接）并登记映射：
-   * 页面地址与片段、资源按逻辑路径解析，物理目录同时参与唯一性校验。
-   * 文件链接与断链按页面扫描的既有语义跳过。
-   */
-  for await (const entry of new Glob('**/*').scan({
-    cwd: project.content,
-    dot: true,
-    onlyFiles: false,
-    followSymlinks: true,
-  })) {
-    const logical = join(project.content, entry);
-    const stats = await lstat(logical);
+    for (const entry of entries) {
+      const logical = join(logicalDir, entry.name);
 
-    // 普通文件不参与目录登记。
-    if (!stats.isDirectory() && !stats.isSymbolicLink()) {
-      continue;
-    }
+      if (entry.isDirectory()) {
+        register(join(realDir, entry.name), logical);
+      } else if (entry.isSymbolicLink()) {
+        const source = join(realDir, entry.name);
+        const target = await stat(source, { throwIfNoEntry: false });
 
-    const real = await realpath(logical).catch(error => {
-      // 断链按扫描排除处理，其他文件系统错误继续抛出。
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-        return undefined;
+        if (target?.isDirectory()) {
+          register(await realpath(source), logical);
+        }
+      } else if (entry.isFile()) {
+        const path = pageFile(content, logical);
+
+        if (path) {
+          files.push(path);
+        }
       }
-      throw error;
-    });
-
-    if (real === undefined || !(await stat(logical)).isDirectory()) {
-      continue;
     }
-    register(real, logical);
   }
-  return directories;
+  return { files: files.sort(), directories };
 }
 
 /**
@@ -254,14 +222,14 @@ export function logicalContentFile(
  * @param compile - 内容编译器，默认使用当前工程创建。
  * @param scanned - 已扫描的内容文件路径，省略时重新扫描。
  * @returns 内容目录的索引结果。
- * @throws 存在编译失败时抛出 `ContentCompileError`，存在路由冲突时抛出 `ContentRouteError`。
+ * @throws 存在编译失败时抛出 `ContentCompileError`。
  */
 export async function indexContent(
   project: Project,
   compile = createCompiler(project),
   scanned?: readonly string[],
 ): Promise<ContentIndex> {
-  const files = scanned ?? (await scanContent(project.content));
+  const files = scanned ?? (await scanContent(project.content)).files;
   const failures: ContentFailure[] = [];
   const compiled: Array<{ file: string; result: CompiledContent }> = [];
 

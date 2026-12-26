@@ -18,7 +18,6 @@ import {
 } from '../config/project';
 import {
   indexContent,
-  resolveContentDirectories,
   scanContent,
 } from '../content';
 import { createCompiler } from '../content/compile';
@@ -259,8 +258,7 @@ export async function createBuild(
     previous !== undefined && canReuseCompiler(previous.project, project)
       ? previous.compile
       : createCompiler(project);
-  const scanned = await scanContent(project.content);
-  const directories = await resolveContentDirectories(project);
+  const { files: contentFiles, directories } = await scanContent(project.content);
 
   // 输出目录与真实内容来源重叠时，清理输出会删除内容源文件。
   for (const realDir of directories.keys()) {
@@ -276,7 +274,7 @@ export async function createBuild(
 
   options.onSources?.({ project, directories, staticDirectories, themeRoot });
 
-  const index = await indexContent(project, compile, scanned);
+  const index = await indexContent(project, compile, contentFiles);
   const redirects = resolveRedirects(
     project.config.redirects,
     new Set(index.pages.map(page => page.url)),

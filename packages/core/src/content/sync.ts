@@ -14,5 +14,5 @@ import { scanContent } from './index';
 export async function sync(directory = '.'): Promise<string> {
   const project = await loadProject(directory);
 
-  return writeTypes(project, contentPaths(await scanContent(project.content)));
+  return writeTypes(project, contentPaths((await scanContent(project.content)).files));
 }
