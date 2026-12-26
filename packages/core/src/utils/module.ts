@@ -1,4 +1,4 @@
-import { build, hash } from 'bun';
+import { build, type BuildConfig, hash } from 'bun';
 import { isAbsolute, resolve } from 'node:path';
 
 /**
@@ -56,4 +56,34 @@ export async function importFresh(entry: string) {
     hash: hash(await bundle.arrayBuffer()).toString(),
     inputs,
   };
+}
+
+/** Bun 的模块标识可以带查询参数，文件监听和输出目录校验只使用路径。 */
+export function modulePath(id: string) {
+  return id.replace(/\?.*$/, '');
+}
+
+/** 只收集文件模块，排除内置模块和带命名空间的虚拟模块。 */
+function moduleFiles(modules: object) {
+  return Object.keys(modules).filter(isAbsolute).map(modulePath);
+}
+
+/** 打包单个入口，返回入口关联的样式和实际参与构建的文件。 */
+export async function bundle(options: BuildConfig) {
+  const { outputs, metafile } = await build({
+    jsx: { runtime: 'automatic', importSource: 'react' },
+    ...options,
+    metafile: true,
+    absPaths: ['metafile'],
+  });
+
+  const entry = outputs.find(output => output.kind === 'entry-point');
+  const metadata = entry && metafile?.outputs[resolve(entry.path)];
+
+  if (!metafile || !entry || !metadata) {
+    throw new Error('Bun did not return entry point metadata.');
+  }
+  const inputs = moduleFiles(metafile.inputs);
+
+  return { entry, cssBundle: metadata.cssBundle, outputs, inputs };
 }

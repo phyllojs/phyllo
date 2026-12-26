@@ -18,6 +18,7 @@ import { find, hastToReact, html } from 'property-information';
 
 import { type BuildSources, type SiteBuild, collectStaticFiles, createBuild } from '../build';
 import { ASSET_MODULE, assetModule } from '../build/assets';
+import { resolveSiteRuntime } from '../build/plugin';
 import {
   ContentCompileError,
   ContentRouteError,
@@ -166,6 +167,8 @@ export function reactAttribute(name: string, value: string) {
 export default {
   name: 'phyllo',
   setup(builder) {
+    resolveSiteRuntime(builder, process.cwd());
+
     // 桥接目标使用独立命名空间加载，避免与页面模块的身份过滤器重叠。
     builder.onResolve({ filter: /\?phyllo-content=/ }, args => ({
       path: args.path,

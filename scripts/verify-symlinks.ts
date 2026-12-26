@@ -310,6 +310,10 @@ function summarizeError(error: unknown) {
 try {
   await mkdir(source, { recursive: true });
   await mkdir(content, { recursive: true });
+  await symlink(
+    join(import.meta.dir, '../docs/node_modules'),
+    join(root, 'node_modules'),
+  );
   await writeArticles(source);
   await symlink(source, join(content, 'published'));
   await symlink(join(source, 'own.md'), join(content, 'alias.md'));

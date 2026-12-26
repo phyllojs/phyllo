@@ -1,4 +1,4 @@
-import { type BunPlugin, resolveSync } from 'bun';
+import { type BunPlugin, type PluginBuilder, resolveSync } from 'bun';
 
 import type { Project } from '../config/project';
 import { logicalContentFile } from '../content';
@@ -6,19 +6,17 @@ import { type createCompiler, loadContent } from '../content/compile';
 
 import { ASSET_MODULE, ASSET_NAMESPACE, assetModule } from './assets';
 
-/**
- * 把运行时依赖解析到站点自己的副本，缺少时退回 core 的依赖。
- *
- * @param specifier - 导入路径。
- * @param root - 站点根目录。
- * @returns 解析后的模块路径。
- */
-function resolvePackage(specifier: string, root: string): string {
-  try {
-    return resolveSync(specifier, root);
-  } catch {
-    return resolveSync(specifier, import.meta.dir);
-  }
+/** 主题、正文和渲染入口共用站点的运行时，条件导出由 Bun 按构建目标选择。 */
+export function resolveSiteRuntime(builder: PluginBuilder, root: string) {
+  builder.onResolve(
+    { filter: /^(?:phyllo|react|react-dom)(?:\/|$)/ },
+    ({ path, kind, resolveDir }) => {
+      // builder.resolve 会再次经过 onResolve，到达站点根目录后交给原生解析。
+      if (resolveDir !== root) {
+        return builder.resolve(path, { kind, resolveDir: root });
+      }
+    },
+  );
 }
 
 /**
@@ -55,24 +53,7 @@ export function contentPlugin(options: ContentPluginOptions): BunPlugin {
   return {
     name: 'phyllo',
     setup(build) {
-      /*
-       * 优先使用站点安装的 Phyllo 和 React，确保主题、MDX 与生成入口使用同一份模块实例。
-       * 只拦截没有构建目标条件差异的入口：react 与 jsx 运行时、react-dom 与接管入口；
-       * react-dom/server 仅在服务端打包中固定 SSR 入口，其余 react-dom 子路径
-       *（如 react-dom/static）由 Bun 按构建目标原生解析。
-       */
-      build.onResolve(
-        {
-          filter:
-            /^(?:phyllo|phyllo\/(?:client|render|site|types)|react(?:\/(?:jsx-runtime|jsx-dev-runtime))?|react-dom(?:\/(?:client|server))?)$/,
-        },
-        args => {
-          if (!server && args.path === 'react-dom/server') {
-            return;
-          }
-          return { path: resolvePackage(args.path, project.root) };
-        },
-      );
+      resolveSiteRuntime(build, project.root);
 
       // 内容模块按真实位置解析；加载时按真实目录映射还原逻辑路径编译。
       build.onLoad({ filter: /\.mdx?$/ }, async ({ path }) => ({
