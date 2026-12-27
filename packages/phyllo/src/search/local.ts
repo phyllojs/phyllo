@@ -56,6 +56,12 @@ async function createIndex(key: string) {
       prefix: true,
       fuzzy: term => (term.length >= 4 ? 0.2 : false),
       combineWith: 'AND',
+      // 页面名称可参与组合查询，章节自身也必须命中。
+      filter: ({ id, match }) =>
+        !id.includes('#') ||
+        Object.values(match).some(
+          fields => fields.includes('heading') || fields.includes('text'),
+        ),
     },
   });
 
