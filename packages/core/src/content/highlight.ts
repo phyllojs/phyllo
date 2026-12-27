@@ -45,6 +45,7 @@ export function rehypeHighlight(): ReturnType<typeof rehypeShiki> {
     await rehypeShiki(highlighter, {
       themes: { light: 'github-light-default', dark: 'github-dark-default' },
       defaultColor: 'light-dark()',
+      tokenizeTimeLimit: 0,
       lazy: true,
       fallbackLanguage: 'text',
       addLanguageClass: true,
