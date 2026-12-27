@@ -5,16 +5,14 @@ import { Glob, ModuleGraph, resolveSync } from 'bun';
 import type { Resources } from 'phyllo';
 
 import {
-  type Project,
   assertInputsOutsideOutdir,
-  MissingDirectoryError,
   loadProject,
+  MissingDirectoryError,
+  type Project,
 } from '../config/project';
-import {
-  indexContent,
-  scanContent,
-} from '../content';
-import { createCompiler } from '../content/compile';
+import { type ContentLoader, indexContent, scanContent } from '../content';
+import { canReuseContent, createCompiler } from '../content/compile';
+import { contentPaths } from '../content/paths';
 import { writeTypes } from '../content/types';
 import { resolveRedirects } from '../routing/redirects';
 import {
@@ -23,10 +21,9 @@ import {
   resolveRoutes,
   type RouteTable,
 } from '../routing/routes';
-import { type RenderRuntime, renderRedirect } from '../runtime';
+import { renderRedirect, type RenderRuntime } from '../runtime';
 import { bundle, configInputs, importBundle } from '../utils/module';
 import { findPackageRoot, isWithin, pathsOverlap } from '../utils/path';
-
 import { writeEntries } from './entries';
 import { assertOutputPaths, writeOutput } from './output';
 import { contentPlugin } from './plugin';
@@ -46,26 +43,15 @@ export interface BuildResult {
 /**
  * 一次站点构建的内存结果，构建与开发服务器共用。
  */
-export interface SiteBuild {
-  inputs: Set<string>;
-  /** 解析后的站点工程信息。 */
-  project: Project;
-  /** 待写入或由开发服务器提供的文件。 */
-  files: Map<string, Blob | string>;
+export interface SiteBuild
+  extends
+    RouteTable,
+    RenderRuntime,
+    Pick<ContentLoader, 'project' | 'files' | 'devInputs' | 'compile' | 'directories'> {
   /** 静态文件的输出路径到源文件绝对路径的映射。 */
   staticFiles: ReadonlyMap<string, string>;
-  /** 页面 URL 到输出文件名的映射。 */
-  routes: ReadonlyMap<string, string>;
-  /** 尾斜杠和 index.html 形式的别名，指向无尾斜杠的规范路径。 */
-  aliases: ReadonlyMap<string, string>;
   /** 来源地址到最终目标地址的映射。 */
   redirects: Map<string, string>;
-  /** 真实目录到内容逻辑目录的映射。 */
-  directories: ReadonlyMap<string, string>;
-  /** 渲染单个页面为完整 HTML。 */
-  render: (url: string, resources: Resources) => Promise<string>;
-  /** 内容编译器。 */
-  compile: ReturnType<typeof createCompiler>;
 }
 
 /**
@@ -85,10 +71,10 @@ export interface BuildSources {
 /**
  * 站点构建选项。
  */
-export interface BuildOptions {
-  /** 生成开发模式入口，跳过浏览器打包与页面渲染。 */
+interface BuildOptions {
+  /** 生成开发模式入口，由 Bun.serve 提供客户端代码，按请求渲染页面。 */
   development?: boolean;
-  /** 复用上次构建的编译结果。 */
+  /** 开发时复用上次构建中仍然有效的正文。 */
   previous?: SiteBuild;
   /**
    * 构建来源解析完成、内容编译开始前的回调。
@@ -96,49 +82,6 @@ export interface BuildOptions {
    * 开发监听用它在本轮构建失败时仍能保持最新的来源范围。
    */
   onSources?: (sources: BuildSources) => void;
-}
-
-/**
- * 计算配置值的可比较签名。
- *
- * 插件函数无法可靠比较：配置包含插件时返回 `undefined`，调用方重新创建编译器。
- *
- * @param config - 补齐默认值后的站点配置。
- * @returns 配置值签名，无法确认等价时为 `undefined`。
- */
-function configSignature(config: Project['config']): string | undefined {
-  const { markdown, ...rest } = config;
-  const { remarkPlugins, rehypePlugins, ...options } = markdown;
-
-  if (remarkPlugins.length > 0 || rehypePlugins.length > 0) {
-    return undefined;
-  }
-  return JSON.stringify({ ...rest, markdown: options });
-}
-
-/**
- * 判断能否复用编译器：工程身份与配置值都未变化。
- *
- * 配置模块代码哈希无法反映运行时读取的外部文件，复用还需要比较本轮解析出的
- * 配置值；插件函数无法可靠比较时重新创建编译器。
- *
- * @param previous - 上一次构建的工程信息。
- * @param project - 本次构建的工程信息。
- * @returns 可以复用时为 `true`。
- */
-function canReuseCompiler(previous: Project, project: Project) {
-  if (
-    previous.root !== project.root ||
-    previous.content !== project.content ||
-    previous.outdir !== project.outdir
-  ) {
-    return false;
-  }
-  const signature = configSignature(previous.config);
-
-  return (
-    signature !== undefined && signature === configSignature(project.config)
-  );
 }
 
 /**
@@ -215,7 +158,6 @@ export async function collectStaticFiles(
       files.set(target, source);
     }
   }
-
   assertOutputPaths(new Set([...routes.values(), ...files.keys()]));
 
   return files;
@@ -247,23 +189,18 @@ export async function createBuild(
   if (
     themeRoot !== project.root &&
     isWithin(project.root, themeRoot) &&
-    (isWithin(project.outdir, themeRoot) || isWithin(themeRoot, project.outdir))
+    pathsOverlap(project.outdir, themeRoot)
   ) {
     throw new Error('outdir must not overlap the theme package.');
   }
   const entryDir = join(project.workDir, development ? 'dev' : 'build');
-  const compile =
-    previous !== undefined && canReuseCompiler(previous.project, project)
-      ? previous.compile
-      : createCompiler(project);
-  const { files: contentFiles, directories } = await scanContent(project.content);
+  const { files: contentFiles, directories } = await scanContent(
+    project.content,
+  );
 
   // 输出目录与真实内容来源重叠时，清理输出会删除内容源文件。
   for (const realDir of directories.keys()) {
-    if (
-      isWithin(project.outdir, realDir) ||
-      isWithin(realDir, project.outdir)
-    ) {
+    if (pathsOverlap(project.outdir, realDir)) {
       throw new Error('outdir must not overlap content sources.');
     }
   }
@@ -272,29 +209,30 @@ export async function createBuild(
 
   options.onSources?.({ project, directories, staticDirectories, themeRoot });
 
-  const files = new Map<string, Blob | string>();
-  const index = await indexContent(project, compile, files, contentFiles);
-  const redirects = resolveRedirects(project.config.redirects, index.paths.urls);
-  const table = resolveRoutes(index.paths.urls, redirects.keys());
+  const paths = contentPaths(contentFiles);
+  const redirects = resolveRedirects(project.config.redirects, paths.urls);
+  const table = resolveRoutes(paths.urls, redirects.keys());
   const staticFiles = await collectStaticFiles(staticDirectories, table);
-
-  await writeTypes(project, index.paths);
-
-  const { client, server } = await writeEntries(project, index, entryDir);
-  const resourceInputs = new Set<string>();
+  const files = new Map<string, Blob | string>();
+  const devInputs: ContentLoader['devInputs'] = development
+    ? { files: new Set(), content: new Map(), cache: new Map() }
+    : undefined;
+  const previousCache =
+    devInputs && previous && canReuseContent(previous.project, project)
+      ? previous.devInputs?.cache
+      : undefined;
   const loader = {
     project,
+    compile: createCompiler(project, paths.byFile, devInputs, previousCache),
     files,
     directories,
-    async compile(filename: string) {
-      const result = await compile(filename);
-
-      for (const path of result.dependencies.keys()) {
-        resourceInputs.add(path);
-      }
-      return result;
-    },
+    devInputs,
   };
+  const index = await indexContent(paths, loader);
+
+  await writeTypes(project, paths);
+
+  const { client, server } = await writeEntries(project, index, entryDir);
   const assetDir = '_phyllo/';
   const buildOptions = {
     publicPath: `/${assetDir}`,
@@ -332,13 +270,18 @@ export async function createBuild(
     },
   );
 
+  // 等正文编译结束后再收集，包含 Markdown 插件执行期间导入的模块。
   const inputs = new Set([
-    ...resourceInputs,
     ...configInputs(graph),
     ...serverBundle.inputs,
     ...browserBundle.inputs,
   ]);
+
   await assertInputsOutsideOutdir(project.outdir, inputs);
+
+  if (devInputs) {
+    devInputs.files = devInputs.files.union(inputs);
+  }
 
   for (const output of serverBundle.outputs) {
     if (output.loader === 'file') {
@@ -383,13 +326,13 @@ export async function createBuild(
 
   return {
     ...table,
-    inputs,
     project,
     files,
+    devInputs,
     staticFiles,
     redirects,
     render,
-    compile,
+    compile: loader.compile,
     directories,
   };
 }

@@ -9,11 +9,11 @@ import {
 } from 'bun';
 
 import { assertInputOutsideOutdir } from '../config/project';
-import type { ContentPluginOptions } from './plugin';
+import type { ContentLoader } from '../content';
 import { fileUrl } from '../routing/routes';
 import { mediaPath } from '../utils/path';
 
-type AssetLoader = Pick<ContentPluginOptions, 'project' | 'files'>;
+type AssetLoader = Pick<ContentLoader, 'project' | 'files'>;
 
 /** 通过模块导入的静态资源扩展名。 */
 export const ASSET_MODULE = /\.(?:avif|gif|ico|jpe?g|png|svg|webp)$/i;

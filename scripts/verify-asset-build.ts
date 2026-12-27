@@ -46,12 +46,20 @@ await write(
   ].join('\n'),
 );
 
+await write(join(root, 'content/guide.txt'), 'Getting started');
+await write(join(root, 'content/draft.txt'), 'Draft');
+
 await write(
   join(root, 'content/index.mdx'),
   [
     "import { icon, url, source } from '../assets';",
     '',
     '<a className="icon" href={url}><img src={icon} />{source}</a>',
+    '',
+    '[下载指南][guide]',
+    '',
+    '[guide]: ./guide.txt',
+    '[draft]: ./draft.txt',
   ].join('\n'),
 );
 
@@ -61,6 +69,13 @@ const icon = files.find(name => name.endsWith('.svg'));
 
 ok(icon && html.includes(`src="/${icon}"`), '图片应指向已发布的文件。');
 ok(html.includes(example), '文本导入应保留 CSS 源码。');
+
+const attachments = files.filter(name => name.endsWith('.txt'));
+const [guide] = attachments;
+
+strictEqual(attachments.length, 1, '应只发布引用的附件。');
+ok(guide && html.includes(`href="/${guide}"`));
+strictEqual(await file(join(outdir, guide)).text(), 'Getting started');
 
 const styles = files.filter(name => name.endsWith('.css'));
 const download = styles.find(name => name.startsWith('_phyllo/example-'));

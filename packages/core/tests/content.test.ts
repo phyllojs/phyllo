@@ -177,14 +177,68 @@ test('自动锚点避开显式锚点', async () => {
   ]);
 });
 
-test('相对链接改写', async () => {
+test.each(['md', 'mdx'])('相对文章链接（%s）', async format => {
+  const { byFile } = contentPaths(['guide/index.md']);
   const result = await compileContent(
     project,
-    '/site/content/example.mdx',
-    '[Read](./other.md)',
+    `/site/content/example.${format}`,
+    '[Guide](./guide/index.md?lang=en#install)',
+    byFile,
   );
 
-  expect(result.code).toContain('"/other"');
+  expect(result.code).toContain('"/guide?lang=en#install"');
+});
+
+test.each(['md', 'mdx'])('引用式链接（%s）', async format => {
+  const { byFile } = contentPaths(['guide.md']);
+  const { code } = await compileContent(
+    project,
+    `/site/content/example.${format}`,
+    [
+      '[安装][guide]',
+      '',
+      '[guide]: ./guide.md#install',
+      '[guide]: ./old.md',
+      '[draft]: ./draft.md',
+    ].join('\n'),
+    byFile,
+  );
+
+  expect(code).toContain('"/guide#install"');
+});
+
+test.each(['./install.md', './.parts/note.mdx'])(
+  '无效文章链接（%s）',
+  async link => {
+    const { byFile } = contentPaths(['install.mdx']);
+
+    await expect(
+      compileContent(
+        project,
+        '/site/content/example.mdx',
+        `[Read](${link})`,
+        byFile,
+      ),
+    ).rejects.toThrow(`Cannot find page: example.mdx: ${link}`);
+  },
+);
+
+test('旧文章地址重定向', async () => {
+  const { byFile } = contentPaths(['guide/install.mdx']);
+  const result = await compileContent(
+    {
+      ...project,
+      config: {
+        ...project.config,
+        redirects: { '/install': '/guide/install' },
+      },
+    },
+    '/site/content/index.md',
+    '[Install](./install.mdx)',
+    byFile,
+  );
+
+  expect(result.code).toContain('"/install"');
 });
 
 test('链接越界报错', async () => {

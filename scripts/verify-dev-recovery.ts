@@ -231,7 +231,7 @@ async function writeSite() {
 
   await writeFile(
     join(shared, '.notes/note.mdx'),
-    ['[Article](../article.md)', '', 'HIDDEN_LINK_ONE', ''].join('\n'),
+    ['[Article](../article.mdx)', '', 'HIDDEN_LINK_ONE', ''].join('\n'),
   );
   await symlink(join(shared, '.notes'), join(root, 'content/.notes'));
 
@@ -364,7 +364,7 @@ try {
 
     await writeFile(
       join(shared, '.notes/note.mdx'),
-      ['[Article](../article.md)', '', 'HIDDEN_LINK_TWO', ''].join('\n'),
+      ['[Article](../article.mdx)', '', 'HIDDEN_LINK_TWO', ''].join('\n'),
     );
     await waitFor(first, '/hidden-link', 200, 'HIDDEN_LINK_TWO');
 

@@ -811,7 +811,7 @@ async function startServer(directory: string, options: DevOptions) {
         console.error(error);
       }
     }
-    syncWatchers(next.inputs);
+    syncWatchers(next.devInputs!.files);
   }
 
   /** 整站重建包含静态扫描，待文件清单就绪后再通知浏览器。 */

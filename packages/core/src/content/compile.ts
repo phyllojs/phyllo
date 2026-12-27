@@ -1,19 +1,19 @@
-import { file, hash, YAML } from 'bun';
 import { basename, dirname, extname, relative, resolve, sep } from 'node:path';
 
 import { compile } from '@mdx-js/mdx';
-import type { Root as HastRoot } from 'hast';
-import type { Nodes, Root as MdastRoot } from 'mdast';
+import { file, YAML } from 'bun';
+import type { Element, Nodes, Root as HastRoot } from 'hast';
+import type { Root as MdastRoot } from 'mdast';
 import type { ContentPage, Frontmatter, SearchDocument } from 'phyllo';
 import rehypeRaw from 'rehype-raw';
 import remarkFrontmatter from 'remark-frontmatter';
 import remarkGfm from 'remark-gfm';
 import remarkMdxFrontmatter from 'remark-mdx-frontmatter';
 
-import { type Project, assertInputOutsideOutdir } from '../config/project';
+import { assertInputOutsideOutdir, type Project } from '../config/project';
+import { fileUrl } from '../routing/routes';
 import { resolvePath } from '../utils/fs';
-import { isWithin } from '../utils/path';
-
+import { isWithin, mediaPath } from '../utils/path';
 import { analyzeDocument } from './document';
 import { rehypeHighlight } from './highlight';
 import { pageUrl } from './paths';
@@ -32,21 +32,18 @@ function decodeLink(value: string): string | undefined {
   }
 }
 
-/**
- * 深度优先遍历语法树。
- *
- * @param node - 当前节点。
- * @param visit - 每个节点执行的回调。
- */
-async function walk(
-  node: Nodes,
-  visit: (node: Nodes) => Promise<void>,
-): Promise<void> {
-  await visit(node);
+/** 只遍历 Markdown 解析出的链接和图片，此时原始 HTML 和 MDX JSX 仍是独立节点。 */
+function* contentLinks(node: Nodes): Iterable<Element> {
+  if (
+    node.type === 'element' &&
+    (node.tagName === 'a' || node.tagName === 'img')
+  ) {
+    yield node;
+  }
 
   if ('children' in node) {
     for (const child of node.children) {
-      await walk(child, visit);
+      yield* contentLinks(child);
     }
   }
 }
@@ -59,9 +56,8 @@ export interface CompiledContent {
   page: ContentPage;
   /** 编译后的 ESM 代码。 */
   code: string;
-  /** 引用到的静态资源，键为输出路径。 */
-  assets: Map<string, Blob>;
-  dependencies: Map<string, string>;
+  /** 按源文件路径记录引用的附件，供发布和开发监听共用。 */
+  assets: Map<string, { target: string; content: Blob }>;
   /** 本地搜索索引文档。 */
   search: SearchDocument[];
 }
@@ -74,68 +70,115 @@ type ContentAnalysis = ReturnType<typeof analyzeDocument> & {
   frontmatter: Frontmatter & { title?: string; description?: string };
 };
 
-/**
- * 根据配置创建编译器，内容索引和 Bun 热更新共用这个实例。
- *
- * @param project - 解析后的站点工程信息。
- * @returns 按文件路径编译内容的函数，源文件和引用的资源都不变时复用上次结果。
- */
-export function createCompiler(project: Project) {
-  const cache = new Map<
-    string,
-    {
-      source: string;
-      dependencies: Map<string, string>;
-      result: Promise<CompiledContent>;
-    }
-  >();
-  const compiler = async (filename: string): Promise<CompiledContent> => {
-    const source = await file(filename).text();
+/** 开发时缓存正文、相对文章链接和编译结果。 */
+interface CachedContent {
+  source: string;
+  links: Set<string>;
+  result: CompiledContent;
+}
 
-    assertInputOutsideOutdir(project.outdir, await resolvePath(filename));
+/** 每轮开发构建只保留实际编译或复用的正文。 */
+export type ContentCache = Map<string, CachedContent>;
 
-    const previous = cache.get(filename);
+/** 插件可能依赖外部状态，不跨构建复用其结果。 */
+export function canReuseContent(previous: Project, project: Project) {
+  const before = previous.config;
+  const { config } = project;
 
-    if (
-      previous?.source === source &&
-      !(await dependenciesChanged(project, previous.dependencies))
-    ) {
-      return previous.result;
-    }
-    const dependencies = new Map<string, string>();
-    const result = compileContent(project, filename, source, dependencies);
-
-    cache.set(filename, { source, dependencies, result });
-
-    try {
-      return await result;
-    } catch (error) {
-      if (cache.get(filename)?.result === result) {
-        cache.delete(filename);
-      }
-      throw error;
-    }
-  };
-
-  return compiler;
+  return (
+    previous.content === project.content &&
+    previous.outdir === project.outdir &&
+    before.title === config.title &&
+    before.search === config.search &&
+    before.markdown.highlight === config.markdown.highlight &&
+    [before.markdown, config.markdown].every(
+      ({ remarkPlugins, rehypePlugins }) =>
+        remarkPlugins.length === 0 && rehypePlugins.length === 0,
+    )
+  );
 }
 
 /**
- * 判断缓存记录的资源引用是否发生变化。
- *
- * 资源记录保存引用的逻辑路径；检查时重新解析当前真实目标，符号链接改指向后
- * 按新目标判断内容并执行输出目录校验，目标缺失或内容变化时重新编译。
+ * 按内容文件的逻辑路径创建编译器。
  *
  * @param project - 解析后的站点工程信息。
- * @param dependencies - 资源引用路径到内容哈希的映射。
- * @returns 任一资源缺失或内容变化时为 `true`。
- * @throws 资源当前目标位于输出目录内时抛出错误。
+ * @param byFile - 本轮扫描确定的文章地址。
+ * @param dev - 开发时复用的正文与监听的资源。
+ * @param previous - 上一轮可复用的正文缓存。
+ * @returns 按文件路径编译内容的函数。
  */
+export function createCompiler(
+  project: Project,
+  byFile: ReadonlyMap<string, string>,
+  dev?: { cache: ContentCache; files: Set<string> },
+  previous?: ContentCache,
+) {
+  // 索引与两端打包共享本轮的编译结果，包括失败的正文。
+  const results = new Map<string, Promise<CompiledContent>>();
+
+  async function load(filename: string) {
+    assertInputOutsideOutdir(project.outdir, await resolvePath(filename));
+
+    const source = await file(filename).text();
+
+    if (!dev) {
+      return compileContent(project, filename, source, byFile);
+    }
+    const cached = previous?.get(filename);
+
+    if (
+      cached?.source === source &&
+      !(await dependenciesChanged(project, byFile, cached))
+    ) {
+      dev.cache.set(filename, cached);
+
+      for (const source of cached.result.assets.keys()) {
+        dev.files.add(source);
+      }
+
+      return cached.result;
+    }
+    const links = new Set<string>();
+    const result = await compileContent(project, filename, source, byFile, {
+      links,
+      files: dev.files,
+    });
+
+    dev.cache.set(filename, { source, links, result });
+    return result;
+  }
+  return (filename: string) => results.getOrInsertComputed(filename, load);
+}
+
+/** 文章移走后，原地址仍可由显式重定向提供。 */
+function linkUrl(
+  target: string,
+  byFile: ReadonlyMap<string, string>,
+  redirects: Record<string, string>,
+) {
+  const page = byFile.get(target);
+
+  if (page !== undefined) {
+    return page;
+  }
+  const url = pageUrl(target);
+
+  return Object.hasOwn(redirects, url) ? url : undefined;
+}
+
+/** 文章链接只检查目标是否仍有效，资源文件还需要检查实际位置和内容。 */
 async function dependenciesChanged(
   project: Project,
-  dependencies: Map<string, string>,
+  byFile: ReadonlyMap<string, string>,
+  { links, result }: CachedContent,
 ) {
-  for (const [source, digest] of dependencies) {
+  for (const target of links) {
+    if (linkUrl(target, byFile, project.config.redirects) === undefined) {
+      return true;
+    }
+  }
+
+  for (const [source, { target }] of result.assets) {
     const asset = file(source);
 
     if (!(await asset.exists())) {
@@ -143,7 +186,7 @@ async function dependenciesChanged(
     }
     assertInputOutsideOutdir(project.outdir, await resolvePath(source));
 
-    if (hash(await asset.arrayBuffer()).toString(16) !== digest) {
+    if (mediaPath(source, await asset.arrayBuffer()) !== target) {
       return true;
     }
   }
@@ -165,8 +208,8 @@ export async function loadContent(
 ): Promise<CompiledContent> {
   const result = await compile(filename);
 
-  for (const [path, asset] of result.assets) {
-    files.set(path, asset);
+  for (const { target, content } of result.assets.values()) {
+    files.set(target, content);
   }
   return result;
 }
@@ -177,21 +220,24 @@ export async function loadContent(
  * @param project - 解析后的站点工程信息。
  * @param filename - 内容文件的绝对路径。
  * @param source - 文件内容。
- * @param dependencies - 收集引用资源的内容哈希，用于缓存失效判断。
+ * @param byFile - 本轮扫描确定的文章地址。
+ * @param dev - 开发时记录相对文章链接和资源依赖。
  * @returns 编译结果。
- * @throws frontmatter 不合法、锚点重复或内容链接无效时抛出错误。
+ * @throws 静态构建中正文编译失败时抛出错误。
  */
 export async function compileContent(
   project: Project,
   filename: string,
   source: string,
-  dependencies: Map<string, string> = new Map(),
+  byFile: ReadonlyMap<string, string> = new Map(),
+  dev?: { links: Set<string>; files: Set<string> },
 ): Promise<CompiledContent> {
   const { content, config } = project;
   const filePath = relative(content, filename).split(sep).join('/');
-  const url = pageUrl(filePath);
+  // 隐藏片段和主题中的 MDX 可以单独编译，不会加入页面索引。
+  const url = byFile.get(filePath) ?? pageUrl(filePath);
   const format = extname(filename) === '.md' ? 'md' : 'mdx';
-  const assets = new Map<string, Blob>();
+  const assets: CompiledContent['assets'] = new Map();
   const analysis: ContentAnalysis = {
     frontmatter: {},
     heading: '',
@@ -227,61 +273,70 @@ export async function compileContent(
     }
   }
 
-  function analyze() {
-    return async (tree: MdastRoot) => {
-      await walk(tree, async node => {
-        if (
-          node.type !== 'link' &&
-          node.type !== 'image' &&
-          node.type !== 'definition'
-        ) {
-          return;
+  async function collectAsset(source: string, link: string) {
+    const cached = assets.get(source);
+
+    if (cached) {
+      return cached.target;
+    }
+    // Markdown 附件不在 Bun 的模块图中，缺失时也要监听，以便补回后重建。
+    dev?.files.add(source);
+
+    const asset = file(source);
+
+    if (!(await asset.exists())) {
+      throw new Error(`Cannot find asset: ${filePath}: ${link}`);
+    }
+    assertInputOutsideOutdir(project.outdir, await resolvePath(source));
+
+    const bytes = await asset.arrayBuffer();
+    const target = mediaPath(source, bytes);
+
+    assets.set(source, {
+      target,
+      content: new Blob([bytes], { type: asset.type }),
+    });
+
+    return target;
+  }
+
+  async function rewriteLinks(tree: HastRoot) {
+    for (const { tagName, properties } of contentLinks(tree)) {
+      const key = tagName === 'a' ? 'href' : 'src';
+      const link = properties[key];
+
+      if (!link || /^(?:[a-z][a-z\d+.-]*:|[/#?])/i.test(link)) {
+        continue;
+      }
+      const split = link.search(/[?#]/);
+      const path = split < 0 ? link : link.slice(0, split);
+      const suffix = split < 0 ? '' : link.slice(split);
+      const decoded = decodeLink(path);
+
+      if (decoded === undefined) {
+        throw new Error(`Invalid content link: ${filePath}: ${link}`);
+      }
+      const source = resolve(dirname(filename), decoded);
+
+      if (!isWithin(content, source)) {
+        throw new Error(
+          `Content link escapes the content directory: ${filePath}: ${link}`,
+        );
+      }
+
+      if (/\.mdx?$/.test(source)) {
+        const target = relative(content, source).split(sep).join('/');
+        const href = linkUrl(target, byFile, config.redirects);
+
+        if (href === undefined) {
+          throw new Error(`Cannot find page: ${filePath}: ${link}`);
         }
-
-        if (!node.url || /^(?:[a-z][a-z\d+.-]*:|[/#?])/i.test(node.url)) {
-          return;
-        }
-        const split = node.url.search(/[?#]/);
-        const path = split < 0 ? node.url : node.url.slice(0, split);
-        const suffix = split < 0 ? '' : node.url.slice(split);
-        const decoded = decodeLink(path);
-
-        if (decoded === undefined) {
-          throw new Error(`Invalid content link: ${filePath}: ${node.url}`);
-        }
-        const source = resolve(dirname(filename), decoded);
-
-        if (!isWithin(content, source)) {
-          throw new Error(
-            `Content link escapes the content directory: ${filePath}: ${node.url}`,
-          );
-        }
-
-        if (/\.mdx?$/.test(source)) {
-          node.url =
-            pageUrl(relative(content, source).split(sep).join('/')) + suffix;
-        } else {
-          const real = await resolvePath(source);
-          const asset = file(source);
-
-          if (!(await asset.exists())) {
-            // 记录引用的逻辑路径，符号链接目标变化或恢复后可以重新编译。
-            dependencies.set(source, '');
-
-            throw new Error(`Cannot find asset: ${filePath}: ${node.url}`);
-          }
-          assertInputOutsideOutdir(project.outdir, real);
-
-          const bytes = await asset.arrayBuffer();
-          const digest = hash(bytes).toString(16);
-          const target = `_phyllo/media/${digest}${extname(source)}`;
-
-          dependencies.set(source, digest);
-          assets.set(target, new Blob([bytes], { type: asset.type }));
-          node.url = `/${target}${suffix}`;
-        }
-      });
-    };
+        dev?.links.add(target);
+        properties[key] = href + suffix;
+      } else {
+        properties[key] = fileUrl(await collectAsset(source, link)) + suffix;
+      }
+    }
   }
 
   function analyzeHtml(tree: HastRoot) {
@@ -310,9 +365,10 @@ export async function compileContent(
                 parsers: { yaml: parseFrontmatter },
               },
             ],
-        analyze,
       ],
       rehypePlugins: [
+        // 引用已由 Markdown 转换器解析，未使用的定义不会生成链接。
+        () => rewriteLinks,
         ...(format === 'md' ? [rehypeRaw] : []),
         ...(config.markdown.highlight ? [rehypeHighlight] : []),
         ...config.markdown.rehypePlugins,
@@ -355,7 +411,6 @@ export async function compileContent(
     page,
     code: String(result),
     assets,
-    dependencies,
     search,
   };
 }

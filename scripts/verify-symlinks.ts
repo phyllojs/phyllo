@@ -17,6 +17,7 @@ import { writeOutput } from '../packages/core/src/build/output';
 import { contentPlugin } from '../packages/core/src/build/plugin';
 import { scanContent } from '../packages/core/src/content';
 import { createCompiler } from '../packages/core/src/content/compile';
+import { contentPaths } from '../packages/core/src/content/paths';
 import { sync } from '../packages/core/src/content/sync';
 import { verifyProject } from './verify-project';
 
@@ -164,7 +165,7 @@ async function writeArticles(directory: string) {
  */
 async function bundle(page: string, target: 'bun' | 'browser') {
   const project = verifyProject(root);
-  const { directories } = await scanContent(project.content);
+  const { directories, files } = await scanContent(project.content);
   const entry = `${page}.entry.ts`;
 
   await write(entry, `export { default } from ${JSON.stringify(page)};\n`);
@@ -175,7 +176,7 @@ async function bundle(page: string, target: 'bun' | 'browser') {
     plugins: [
       contentPlugin({
         project,
-        compile: createCompiler(project),
+        compile: createCompiler(project, contentPaths(files).byFile),
         files: new Map(),
         directories,
       }),

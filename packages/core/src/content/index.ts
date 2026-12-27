@@ -5,9 +5,8 @@ import { hash } from 'bun';
 import type { ContentPage, SearchDocument } from 'phyllo';
 
 import type { Project } from '../config/project';
-
-import { type CompiledContent, createCompiler } from './compile';
-import { type ContentPaths, contentPaths, pageUrl } from './paths';
+import type { CompiledContent, ContentCache, createCompiler } from './compile';
+import type { ContentPaths } from './paths';
 
 /**
  * 内容目录的索引结果。
@@ -17,8 +16,6 @@ export interface ContentIndex {
   pages: ContentPage[];
   /** 需要作为页面入口打包的正文文件。 */
   entries: string[];
-  /** 页面地址与内容目录。 */
-  paths: ContentPaths;
   /** 启用本地搜索时生成的索引地址。 */
   searchUrl?: string;
 }
@@ -159,27 +156,40 @@ export function logicalContentFile(
   }
 }
 
+/** 开发与构建共用的内容模块加载环境。 */
+export interface ContentLoader {
+  /** 解析后的站点工程信息。 */
+  project: Project;
+  /** 内容编译器。 */
+  compile: ReturnType<typeof createCompiler>;
+  /** 收集构建产物的映射。 */
+  files: Map<string, Blob | string>;
+  /** 真实目录到内容逻辑目录的映射。 */
+  directories: ReadonlyMap<string, string>;
+  /** 开发时记录配置和两端入口的依赖与已编译正文。 */
+  devInputs?: {
+    files: Set<string>;
+    content: Map<string, string>;
+    cache: ContentCache;
+  };
+}
+
 /**
- * 编译内容目录中的全部文件，生成页面、类型路径和搜索索引。
+ * 编译收录的文章，生成页面、正文入口和搜索索引。
  *
- * @param project - 解析后的站点工程信息。
- * @param compile - 内容编译器，默认使用当前工程创建。
- * @param scanned - 已扫描的内容文件路径，省略时重新扫描。
+ * @param paths - 已通过冲突检查的文章路径。
+ * @param loader - 与打包阶段共用的内容加载环境。
  * @returns 内容目录的索引结果。
- * @throws 存在编译失败时抛出 `ContentCompileError`。
+ * @throws 静态构建中存在编译失败的文章时抛出错误。
  */
 export async function indexContent(
-  project: Project,
-  compile = createCompiler(project),
-  outputs: Map<string, Blob | string>,
-  scanned?: readonly string[],
+  paths: ContentPaths,
+  { project, compile, files }: ContentLoader,
 ): Promise<ContentIndex> {
-  const files = scanned ?? (await scanContent(project.content)).files;
-  const paths = contentPaths(files);
   const failures: ContentFailure[] = [];
   const compiled: Array<{ file: string; result: CompiledContent }> = [];
 
-  for (const file of files) {
+  for (const [file, url] of paths.byFile) {
     try {
       compiled.push({
         file,
@@ -187,7 +197,7 @@ export async function indexContent(
         result: await compile(join(project.content, file)),
       });
     } catch (error) {
-      failures.push({ file, url: pageUrl(file), error });
+      failures.push({ file, url, error });
     }
   }
 
@@ -209,16 +219,16 @@ export async function indexContent(
   }
 
   if (!project.config.search) {
-    return { paths, pages, entries };
+    return { pages, entries };
   }
 
   const json = JSON.stringify(search);
   const path = `_phyllo/search-${hash(json).toString(16)}.json`;
 
-  outputs.set(
+  files.set(
     path,
     new Blob([json], { type: 'application/json; charset=utf-8' }),
   );
 
-  return { paths, pages, entries, searchUrl: `/${path}` };
+  return { pages, entries, searchUrl: `/${path}` };
 }
