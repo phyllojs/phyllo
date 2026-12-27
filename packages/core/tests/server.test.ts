@@ -34,17 +34,16 @@ test('重定向与别名优先', () => {
   expect(resolveRequest('/old', state)).toEqual({
     type: 'redirect',
     destination: '/new',
+    status: 302,
   });
 
-  expect(resolveRequest('/page/', state)).toEqual({
-    type: 'alias',
-    target: '/page',
-  });
-
-  expect(resolveRequest('/page.html', state)).toEqual({
-    type: 'alias',
-    target: '/page',
-  });
+  for (const alias of ['/page/', '/page.html']) {
+    expect(resolveRequest(alias, state)).toEqual({
+      type: 'redirect',
+      destination: '/page',
+      status: 308,
+    });
+  }
 });
 
 test('编码地址与输出文件', () => {
@@ -68,20 +67,19 @@ test('编码地址与输出文件', () => {
     url: '/a%20b',
   });
 
-  expect(resolveRequest('/a%20b/', encoded)).toEqual({
-    type: 'alias',
-    target: '/a%20b',
-  });
-
-  expect(resolveRequest('/a%20b.html', encoded)).toEqual({
-    type: 'alias',
-    target: '/a%20b',
-  });
+  for (const alias of ['/a%20b/', '/a%20b.html']) {
+    expect(resolveRequest(alias, encoded)).toEqual({
+      type: 'redirect',
+      destination: '/a%20b',
+      status: 308,
+    });
+  }
   expect(resolveRequest('/%E5%9D%8F', encoded).type).toBe('error');
 
   expect(resolveRequest('/%E5%86%85%E5%AE%B9', encoded)).toEqual({
     type: 'redirect',
     destination: '/new',
+    status: 302,
   });
 
   const file = resolveRequest('/%E5%9B%BE%E7%89%87.png', encoded);

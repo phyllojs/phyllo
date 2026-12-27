@@ -282,8 +282,7 @@ export interface DevRequestState {
  */
 export type DevRequestTarget =
   | { type: 'error'; error: unknown }
-  | { type: 'redirect'; destination: string }
-  | { type: 'alias'; target: string }
+  | { type: 'redirect'; destination: string; status: 302 | 308 }
   | { type: 'page'; url: string }
   | { type: 'file'; content: Blob }
   | { type: 'static'; source: string }
@@ -315,12 +314,12 @@ export function resolveRequest(
   const destination = state.redirects.get(pathname);
 
   if (destination !== undefined) {
-    return { type: 'redirect', destination };
+    return { type: 'redirect', destination, status: 302 };
   }
   const alias = state.aliases.get(pathname);
 
   if (alias !== undefined) {
-    return { type: 'alias', target: alias };
+    return { type: 'redirect', destination: alias, status: 308 };
   }
 
   if (state.routes.has(pathname)) {
@@ -716,9 +715,9 @@ async function startServer(directory: string, options: DevOptions) {
     if (!build) {
       throw state.error ?? new Error('The development server is not ready.');
     }
-    const pathname = new URL(request.url).pathname;
+    const url = new URL(request.url);
     // failures 为空表示最新一次重建是全局错误，没有可以隔离的 URL。
-    const target = resolveRequest(pathname, {
+    const target = resolveRequest(url.pathname, {
       error: failures.size === 0 ? state.error : undefined,
       failures,
       redirects: build.redirects,
@@ -733,15 +732,7 @@ async function startServer(directory: string, options: DevOptions) {
     }
 
     if (target.type === 'redirect') {
-      return Response.redirect(target.destination, 302);
-    }
-
-    if (target.type === 'alias') {
-      const url = new URL(request.url);
-
-      url.pathname = target.target;
-
-      return Response.redirect(url.href, 308);
+      return Response.redirect(target.destination + url.search, target.status);
     }
 
     if (target.type === 'page') {

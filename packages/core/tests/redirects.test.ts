@@ -3,15 +3,19 @@ import { expect, test } from 'bun:test';
 import { resolveRedirects } from '../src/routing/redirects';
 
 test('空配置', () => {
-  expect(resolveRedirects(undefined, new Set()).size).toBe(0);
+  expect(resolveRedirects({}, new Set()).size).toBe(0);
 });
 
-test('链路展开', () => {
-  const result = resolveRedirects({ '/a': '/b', '/b': '/c' }, new Set(['/c']));
+test('多条规则共用跳转链', () => {
+  const result = resolveRedirects(
+    { '/docs': '/guide', '/start': '/guide', '/guide': '/install' },
+    new Set(['/guide', '/install']),
+  );
 
   expect([...result]).toEqual([
-    ['/a', '/c'],
-    ['/b', '/c'],
+    ['/docs', '/install'],
+    ['/start', '/install'],
+    ['/guide', '/install'],
   ]);
 });
 

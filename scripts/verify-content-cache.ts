@@ -343,7 +343,14 @@ deepEqual(cachedBlobs(), before, '重建后不应残留临时模块。');
 const server = await dev(site, { port: 0 });
 
 try {
-  const page = await (await fetch(new URL('/', server.url))).text();
+  const response = await fetch(new URL('/old?tab=mac', server.url));
+  const page = await response.text();
+
+  strictEqual(
+    response.url,
+    new URL('/?tab=mac', server.url).href,
+    '重定向应保留查询参数。',
+  );
 
   if (!page.includes('TITLE_TWO') || !page.includes('class="shiki')) {
     throw new Error('开发服务初始页面未使用配置值。');

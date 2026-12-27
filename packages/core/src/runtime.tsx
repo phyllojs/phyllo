@@ -74,6 +74,7 @@ export function createRenderer(app: SiteApp) {
     return '<!doctype html>\n' + prefix + output;
   };
 }
+
 /**
  * 生成直接导航到目标地址的跳转页，构建产物直接输出，不经过主题。
  *
@@ -85,11 +86,7 @@ export function renderRedirect(destination: string) {
     <html>
       <head>
         <meta charSet="utf-8" />
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `location.replace(${JSON.stringify(destination).replace(/</g, '\\u003c')});`,
-          }}
-        />
+        <script>{`location.replace(${JSON.stringify(destination)} + location.search + location.hash);`}</script>
         <meta httpEquiv="refresh" content={`0;url=${destination}`} />
         <link rel="canonical" href={destination} />
         <title>Redirect</title>
