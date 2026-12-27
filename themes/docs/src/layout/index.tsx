@@ -28,13 +28,9 @@ export default function Layout({ children }: LayoutProps) {
     page: usePage(),
     pages: usePages(),
   });
-  const { page, frontmatter, layout, lang, sections, text } = docs;
+  const { layout, lang, sections, text } = docs;
   const mainId = useId();
   const hasSidebar = layout === 'doc' && sections.length > 0;
-
-  if (page.url === '/' && frontmatter.locales !== undefined) {
-    return null;
-  }
 
   // 浏览器在接管前恢复保存的明暗设置，仅允许 html 自身存在预期的属性差异。
   return (

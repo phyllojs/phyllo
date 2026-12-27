@@ -67,6 +67,19 @@ await write(
 );
 
 await write(
+  join(root, 'content/index.mdx'),
+  [
+    '---',
+    'locales:',
+    '  /en/: { lang: en, label: English }',
+    '---',
+    '',
+    '[Read in English](./en/index.mdx)',
+  ].join('\n'),
+);
+await write(join(root, 'content/en/index.mdx'), '# Guide');
+
+await write(
   join(root, 'content/plain.mdx'),
   [
     '---',
@@ -192,6 +205,10 @@ await symlink(
 );
 
 const build = await createBuild(root);
+
+expectIncludes('多语言站点首页', pageHtml(build, '/'), [
+  '<a href="/en">Read in English</a>',
+]);
 
 expectIncludes('普通字段页面', pageHtml(build, '/plain'), [
   'PLAIN=示例标题',
