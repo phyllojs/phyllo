@@ -15,7 +15,7 @@ export function Header() {
     <header className="docs-header">
       <a className="docs-brand" href={home}>
         {site.logo && <img src={site.logo} alt="" width="28" height="28" />}
-        {site.title ?? 'Docs'}
+        <span>{site.title ?? 'Docs'}</span>
       </a>
 
       {nav.length ? (
