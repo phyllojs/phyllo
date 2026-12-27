@@ -1,10 +1,10 @@
 import { HeadResources, usePage, usePages, useSite } from 'phyllo';
-import type { ReactNode } from 'react';
+import type { PropsWithChildren } from 'react';
 
 /**
  * 站点布局：渲染站点标题、文章导航与当前页面正文。
  */
-export default function Layout({ children }: { children?: ReactNode }) {
+export default function Layout({ children }: PropsWithChildren) {
   const page = usePage();
   const pages = usePages();
   const site = useSite();
