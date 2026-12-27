@@ -1,6 +1,7 @@
 import { type ReactNode, useId, useRef } from 'react';
 
 import { Icon } from '../icon';
+import { closeOnFocusLeave, closeOnLink } from '../menu';
 
 import './style.css';
 
@@ -19,62 +20,50 @@ export function Dropdown({
   children: ReactNode;
 }) {
   const id = useId();
-  const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLUListElement>(null);
-  const keyboard = useRef(false);
 
   return (
     <div
       className="dropdown"
-      onBlur={event => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-          menu.current?.hidePopover();
-        }
-      }}
+      onBlur={closeOnFocusLeave}
       onKeyDown={event => {
-        if (event.key === 'Tab' || event.key === 'Escape') {
-          keyboard.current = true;
-        }
+        const { key, target } = event;
+        const list = menu.current;
 
-        if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+        if (!list || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(key)) {
           return;
         }
-        keyboard.current = true;
         event.preventDefault();
 
-        if (!menu.current!.matches(':popover-open')) {
-          menu.current!.showPopover();
+        if (target instanceof HTMLButtonElement) {
+          list.showPopover({ source: target });
         }
-        const links = Array.from(
-          menu.current!.querySelectorAll<HTMLAnchorElement>('a[href]'),
-        );
-        const index = links.indexOf(event.target as HTMLAnchorElement);
-        const next =
-          event.key === 'Home'
-            ? 0
-            : event.key === 'End'
-              ? links.length - 1
-              : event.key === 'ArrowDown'
-                ? (index + 1) % links.length
-                : index < 0
-                  ? links.length - 1
-                  : (index - 1 + links.length) % links.length;
 
-        links[next]?.focus();
+        const links = Array.from(
+          list.querySelectorAll<HTMLAnchorElement>('a[href]'),
+        );
+
+        if (key === 'Home' || key === 'End') {
+          links.at(key === 'Home' ? 0 : -1)?.focus();
+
+          return;
+        }
+
+        const index = links.findIndex(link => link === target);
+        const next =
+          key === 'ArrowDown'
+            ? (index + 1) % links.length
+            : Math.max(index, 0) - 1;
+
+        links.at(next)?.focus();
       }}
     >
       <button
-        ref={trigger}
         className={`header-control${icon ? ' icon-button' : ''}`}
         type="button"
         popoverTarget={id}
-        style={{ anchorName: `--dropdown-${id}` }}
         aria-label={icon ? label : undefined}
-        aria-controls={id}
         data-active={active || undefined}
-        onClick={event => {
-          keyboard.current = event.detail === 0;
-        }}
       >
         {icon ? (
           icon
@@ -90,22 +79,8 @@ export function Dropdown({
         id={id}
         className="dropdown-menu"
         popover="auto"
-        style={{ positionAnchor: `--dropdown-${id}` }}
         aria-label={label}
-        onClick={event => {
-          if ((event.target as HTMLElement).closest('a[href]')) {
-            menu.current?.hidePopover();
-          }
-        }}
-        onToggle={event => {
-          if (
-            event.newState === 'closed' &&
-            !keyboard.current &&
-            document.activeElement === trigger.current
-          ) {
-            trigger.current?.blur();
-          }
-        }}
+        onClick={closeOnLink}
       >
         {children}
       </ul>

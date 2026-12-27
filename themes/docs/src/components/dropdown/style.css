@@ -3,16 +3,15 @@
   height: 0.875rem;
 }
 
-.dropdown:has(:popover-open) > button .icon-chevron-down {
+.dropdown > button:has(+ :popover-open) .icon-chevron-down {
   transform: rotate(180deg);
 }
 
 .dropdown-menu {
   position: fixed;
-  inset: auto;
-  top: calc(anchor(bottom) + 0.5rem);
-  left: anchor(left);
-  position-try-fallbacks: flip-inline, --dropdown-viewport;
+  position-anchor: auto;
+  inset: calc(anchor(bottom) + 0.5rem) 1rem auto;
+  justify-self: anchor-center;
   width: max-content;
   max-width: min(20rem, calc(100vw - 2rem));
   max-height: calc(100dvh - var(--docs-header-height) - 1rem);
@@ -28,11 +27,6 @@
   font-size: 0.8125rem;
   white-space: normal;
   box-shadow: var(--docs-raised-shadow);
-}
-
-@position-try --dropdown-viewport {
-  left: 1rem;
-  right: auto;
 }
 
 .dropdown-menu a {

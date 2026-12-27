@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useId } from 'react';
 
 import { Icon } from '../components/icon';
+import { closeOnFocusLeave, closeOnLink } from '../components/menu';
 import { type SidebarEntry } from '../hooks/docs-data';
 import { useDocs } from '../hooks/use-docs';
 
@@ -31,62 +32,47 @@ function SidebarItems({ items, url }: { items: SidebarEntry[]; url: string }) {
   );
 }
 
-/**
- * 文档侧边栏：移动端可折叠，桌面端固定展示导航分组。
- */
+/** 切回桌面布局时退出顶层，让目录回到侧栏。 */
+function observeToggle(button: HTMLButtonElement) {
+  const observer = new ResizeObserver(() => {
+    const menu = button.popoverTargetElement;
+
+    if (!button.checkVisibility() && menu instanceof HTMLElement) {
+      menu.hidePopover();
+    }
+  });
+
+  observer.observe(button);
+
+  return () => observer.disconnect();
+}
+
+/** 移动端展开目录，桌面端常驻侧栏。 */
 export function Sidebar() {
   const { page, text, sections } = useDocs();
-  const [menuOpen, setMenuOpen] = useState(false);
-
-  useEffect(() => {
-    if (!menuOpen) {
-      return;
-    }
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setMenuOpen(false);
-      }
-    };
-
-    window.addEventListener('keydown', closeOnEscape);
-
-    return () => window.removeEventListener('keydown', closeOnEscape);
-  }, [menuOpen]);
+  const id = useId();
 
   return (
     <nav
       aria-label={text.menu}
-      className={`docs-sidebar ${menuOpen ? 'is-open' : ''}`}
-      onBlur={event => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-          setMenuOpen(false);
-        }
-      }}
-      onKeyDown={event => {
-        if (event.key === 'Escape' && menuOpen) {
-          setMenuOpen(false);
-          event.currentTarget.querySelector('button')?.focus();
-        }
-      }}
+      className="docs-sidebar"
+      onBlur={closeOnFocusLeave}
     >
       <button
+        ref={observeToggle}
         className="sidebar-toggle"
         type="button"
-        aria-expanded={menuOpen}
-        aria-controls="docs-navigation"
-        onClick={() => setMenuOpen(!menuOpen)}
+        popoverTarget={id}
       >
         {text.menu}
-        <Icon name={menuOpen ? 'minus' : 'plus'} />
+        <Icon name="plus" />
+        <Icon name="minus" />
       </button>
       <div
-        id="docs-navigation"
+        id={id}
         className="sidebar-content"
-        onClick={event => {
-          if ((event.target as HTMLElement).closest('a')) {
-            setMenuOpen(false);
-          }
-        }}
+        popover="auto"
+        onClick={closeOnLink}
       >
         {sections.map((group, index) => (
           <section className="sidebar-group" key={index}>

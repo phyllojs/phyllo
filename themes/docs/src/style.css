@@ -40,7 +40,9 @@
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   text-size-adjust: 100%;
-  scroll-padding-top: calc(var(--docs-header-height) + 2rem);
+  scroll-padding-top: calc(
+    var(--docs-header-height) + var(--docs-sidebar-toggle-height, 0px) + 2rem
+  );
 }
 
 :root[data-color-scheme='light'] {
@@ -114,8 +116,7 @@ select {
 }
 
 .header-control[aria-expanded='true'],
-.sidebar-toggle[aria-expanded='true'],
-.dropdown:has(> :popover-open) > .header-control {
+:is(.header-control, .sidebar-toggle):has(+ :popover-open) {
   background: var(--docs-accent-background);
   color: var(--docs-accent);
 }
