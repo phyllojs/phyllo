@@ -42,9 +42,18 @@ export function useOutline(content: ReactNode) {
   const [activeHeading, setActiveHeading] = useState('');
 
   useEffect(() => {
-    const used = new Set(
-      Array.from(document.querySelectorAll('[id]'), element => element.id),
-    );
+    const used = new Set<string>();
+
+    // 热更新可能跳过服务端渲染，避免为冲突的锚点生成大纲。
+    for (const { id } of document.querySelectorAll('[id]:not(head *)')) {
+      if (import.meta.hot && id && used.has(id)) {
+        setHeadings([]);
+        reportError(new Error(`Duplicate anchor #${id} in ${page.url}`));
+
+        return;
+      }
+      used.add(id);
+    }
     const allHeadings = Array.from(
       document.querySelectorAll<HTMLElement>(
         '.doc-content :is(h1, h2, h3, h4, h5, h6)',
