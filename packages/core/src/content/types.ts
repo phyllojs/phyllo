@@ -2,27 +2,43 @@ import { join } from 'node:path';
 
 import type { Project } from '../config/project';
 import { writeIfChanged } from '../utils/fs';
-
 import type { ContentPaths } from './paths';
+
+/** 将页面地址或目录名写成类型成员。 */
+function typeMembers(paths: Iterable<string>) {
+  return Array.from(paths, path => `    ${JSON.stringify(path)}: true;`);
+}
 
 /**
  * 生成 .phyllo/types.d.ts 的声明内容。
  *
- * @param paths - 内容目录中已有的页面地址和内容目录。
+ * @param paths - 已通过冲突检查的页面路由。
  * @returns 供 `phyllo sync` 写入的声明文本。
  */
-export function createTypeSource({ pages, directories }: ContentPaths): string {
+export function createTypeSource({ byFile, urls }: ContentPaths): string {
+  const directories = new Set<string>();
+
+  for (const file of byFile.keys()) {
+    for (
+      let end = file.indexOf('/');
+      end >= 0;
+      end = file.indexOf('/', end + 1)
+    ) {
+      directories.add(file.slice(0, end));
+    }
+  }
+
   return [
     '// 由 Phyllo 自动生成，请勿编辑。',
     "import 'phyllo';",
     '',
     "declare module 'phyllo' {",
     '  interface ContentPages {',
-    ...pages.map(page => `    ${JSON.stringify(page)}: true;`),
+    ...typeMembers(urls),
     '  }',
     '',
     '  interface ContentDirectories {',
-    ...directories.map(directory => `    ${JSON.stringify(directory)}: true;`),
+    ...typeMembers([...directories].sort()),
     '  }',
     '}',
     '',

@@ -43,7 +43,6 @@ import { MissingDirectoryError } from '../config/project';
 import { pageFile } from '../content';
 import {
   ContentCompileError,
-  ContentRouteError,
   logicalContentFile,
 } from '../content';
 import { loadContent } from '../content/compile';
@@ -397,10 +396,6 @@ async function startServer(directory: string, options: DevOptions) {
     if (error instanceof ContentCompileError) {
       for (const failure of error.failures) {
         failures.set(failure.url, failure.error);
-      }
-    } else if (error instanceof ContentRouteError) {
-      for (const conflict of error.conflicts) {
-        failures.set(conflict.url, error);
       }
     }
     if (error instanceof MissingDirectoryError) {

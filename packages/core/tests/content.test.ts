@@ -3,7 +3,6 @@ import { expect, test } from 'bun:test';
 import type { Root } from 'hast';
 
 import type { Project } from '../src/config/project';
-import { findRouteConflicts } from '../src/content';
 import { compileContent } from '../src/content/compile';
 import { contentPaths, pageUrl } from '../src/content/paths';
 import { createMdxTypeSource, createTypeSource } from '../src/content/types';
@@ -439,41 +438,48 @@ test.each(['md', 'mdx'])('搜索索引收录 HTML 正文（%s）', async format 
   });
 });
 
-test('文章路径推导页面与目录', () => {
-  expect(
+test('文章顺序与地址排序', () => {
+  const { byFile, urls } = contentPaths(['guide-start.md', 'guide/index.mdx']);
+
+  expect([...byFile]).toEqual([
+    ['guide-start.md', '/guide-start'],
+    ['guide/index.mdx', '/guide'],
+  ]);
+  expect([...urls]).toEqual(['/guide', '/guide-start']);
+});
+
+test('重复页面地址', () => {
+  expect(() =>
     contentPaths([
-      'index.mdx',
-      'zh/guide/index.mdx',
-      'zh/guide/routing.mdx',
-      'zh/about/faq.mdx',
+      'guide.md',
+      'guide/index.mdx',
+      'other.mdx',
+      'setup.md',
+      'setup.mdx',
     ]),
-  ).toEqual({
-    pages: ['/', '/zh/about/faq', '/zh/guide', '/zh/guide/routing'],
-    directories: ['zh', 'zh/about', 'zh/guide'],
-  });
+  ).toThrow(
+    [
+      'Duplicate content route /guide: guide.md and guide/index.mdx',
+      'Duplicate content route /setup: setup.md and setup.mdx',
+    ].join('\n'),
+  );
 });
 
-test('路由冲突收集', () => {
-  expect(
-    findRouteConflicts([
-      { url: '/guide', file: 'guide.mdx' },
-      { url: '/guide', file: 'guide/index.mdx' },
-      { url: '/other', file: 'other.mdx' },
-    ]),
-  ).toEqual([{ url: '/guide', files: ['guide.mdx', 'guide/index.mdx'] }]);
-});
-
-test('类型声明内容', () => {
-  const source = createTypeSource({
-    pages: ['/', '/zh'],
-    directories: ['zh'],
-  });
+test('页面与目录类型', () => {
+  const paths = contentPaths([
+    'index.mdx',
+    'zh/guide/index.md',
+    'zh/guide/setup.mdx',
+  ]);
+  const source = createTypeSource(paths);
 
   expect(source).toContain('interface ContentPages {');
   expect(source).toContain('"/": true;');
-  expect(source).toContain('"/zh": true;');
+  expect(source).toContain('"/zh/guide": true;');
+  expect(source).toContain('"/zh/guide/setup": true;');
   expect(source).toContain('interface ContentDirectories {');
   expect(source).toContain('"zh": true;');
+  expect(source).toContain('"zh/guide": true;');
 });
 
 test('MDX 通配声明内容', () => {

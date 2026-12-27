@@ -82,7 +82,7 @@ function finalTarget(source: string, targets: Map<string, string>): string {
  */
 export function resolveRedirects(
   redirects: Config['redirects'],
-  pages: Set<string>,
+  pages: ReadonlySet<string>,
 ): Map<string, string> {
   validateRedirects(redirects);
 

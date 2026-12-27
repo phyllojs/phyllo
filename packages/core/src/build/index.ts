@@ -273,14 +273,8 @@ export async function createBuild(
   options.onSources?.({ project, directories, staticDirectories, themeRoot });
 
   const index = await indexContent(project, compile, contentFiles);
-  const redirects = resolveRedirects(
-    project.config.redirects,
-    new Set(index.pages.map(page => page.url)),
-  );
-  const table = resolveRoutes(
-    index.pages.map(page => page.url),
-    redirects.keys(),
-  );
+  const redirects = resolveRedirects(project.config.redirects, index.paths.urls);
+  const table = resolveRoutes(index.paths.urls, redirects.keys());
   const staticFiles = await collectStaticFiles(staticDirectories, table);
 
   await writeTypes(project, index.paths);

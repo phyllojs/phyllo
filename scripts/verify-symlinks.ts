@@ -466,6 +466,15 @@ await symlink(
   join(siblingRoot, 'content/published'),
 );
 
+// 链接目录内的文章也按站点路径判重，正文语法错误不能掩盖冲突。
+const duplicate = join(siblingRoot, 'shared/posts/article/index.mdx');
+const conflict = /Duplicate content route \/published\/posts\/article:/;
+
+await write(duplicate, '<unclosed');
+await rejects(sync(siblingRoot), conflict);
+await rejects(buildSite(siblingRoot), conflict);
+await rm(duplicate);
+
 const sibling = await createBuild(siblingRoot, { development: true });
 const siblingHtml = await sibling.render('/published/posts/article', resources);
 

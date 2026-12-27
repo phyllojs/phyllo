@@ -46,43 +46,43 @@ export function isNonRootPath(path: string): boolean {
 }
 
 /**
- * 生成页面路由表和尾斜杠、index.html 形式的别名。
+ * 为页面和重定向生成路由表及别名。
  *
  * @param pages - 页面地址列表。
  * @param redirects - 需要生成跳转页的页面地址。
  * @returns 路由表与别名表。
- * @throws 两个地址生成同一个输出文件时抛出错误。
+ * @throws 输出文件地址被其他路由或其输出文件占用时抛出错误。
  */
 export function resolveRoutes(
-  pages: readonly string[],
+  pages: Iterable<string>,
   redirects: Iterable<string>,
 ): RouteTable {
+  const urls = new Set(['/', ...pages, ...redirects]);
   const routes = new Map<string, string>();
-  const fileOwners = new Map<string, string>();
-
-  for (const url of new Set(['/', ...pages, ...redirects])) {
-    const filename =
-      url === '/' ? 'index.html' : `${decodeURIComponent(url).slice(1)}.html`;
-    const conflict = fileOwners.get(filename);
-
-    if (conflict !== undefined) {
-      throw new Error(
-        `Routes ${conflict} and ${url} both generate ${filename}. Rename one of the content pages or redirects.`,
-      );
-    }
-    fileOwners.set(filename, url);
-    routes.set(url, filename);
-  }
   const aliases = new Map<string, string>();
 
-  for (const [url, filename] of routes) {
-    for (const alias of [
-      `${url}/`,
-      `/${filename.split('/').map(encodeURIComponent).join('/')}`,
-    ]) {
-      if (alias !== '//' && !routes.has(alias)) {
-        aliases.set(alias, url);
-      }
+  for (const url of urls) {
+    const filename =
+      url === '/' ? 'index.html' : `${decodeURIComponent(url).slice(1)}.html`;
+    const outputUrl = fileUrl(filename);
+    const owner = aliases.get(outputUrl);
+
+    if (urls.has(outputUrl)) {
+      throw new Error(
+        `Route ${url} generates ${outputUrl}, which is also a route.`,
+      );
+    }
+
+    if (owner !== undefined) {
+      throw new Error(
+        `Routes ${owner} and ${url} both generate ${filename}. Rename one of the content pages or redirects.`,
+      );
+    }
+    routes.set(url, filename);
+    aliases.set(outputUrl, url);
+
+    if (url !== '/') {
+      aliases.set(`${url}/`, url);
     }
   }
   return { routes, aliases };

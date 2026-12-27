@@ -60,63 +60,6 @@ export class ContentCompileError extends AggregateError {
   }
 }
 
-/**
- * 多个文件指向同一页面地址的冲突。
- */
-export interface RouteConflict {
-  /** 冲突的页面地址。 */
-  url: string;
-  /** 指向该地址的文件，按输入顺序排列。 */
-  files: string[];
-}
-
-/**
- * 内容路由冲突错误。
- */
-export class ContentRouteError extends Error {
-  /** 冲突列表。 */
-  public readonly conflicts: readonly RouteConflict[];
-
-  /**
-   * @param conflicts - 内容路由冲突。
-   */
-  constructor(conflicts: readonly RouteConflict[]) {
-    super(
-      conflicts
-        .map(
-          conflict =>
-            `Duplicate content route ${conflict.url}: ${conflict.files.join(' and ')}`,
-        )
-        .join('\n'),
-    );
-    this.conflicts = conflicts;
-  }
-}
-
-/**
- * 收集指向同一页面地址的文件，保留输入顺序。
- *
- * @param entries - 页面地址与源文件路径。
- * @returns 只有多个文件指向同一地址的冲突项。
- */
-export function findRouteConflicts(
-  entries: ReadonlyArray<{ url: string; file: string }>,
-): RouteConflict[] {
-  const seen = new Map<string, RouteConflict>();
-
-  for (const { url, file } of entries) {
-    const conflict = seen.get(url);
-
-    if (conflict) {
-      conflict.files.push(file);
-    } else {
-      seen.set(url, { url, files: [file] });
-    }
-  }
-  return [...seen.values()].filter(conflict => conflict.files.length > 1);
-}
-
-
 /** 扫描与监听共用页面收录规则，隐藏的文件和目录只供导入。 */
 export function pageFile(content: string, file: string) {
   if (!/\.mdx?$/.test(file)) {
@@ -230,6 +173,7 @@ export async function indexContent(
   scanned?: readonly string[],
 ): Promise<ContentIndex> {
   const files = scanned ?? (await scanContent(project.content)).files;
+  const paths = contentPaths(files);
   const failures: ContentFailure[] = [];
   const compiled: Array<{ file: string; result: CompiledContent }> = [];
 
@@ -248,17 +192,10 @@ export async function indexContent(
   if (failures.length) {
     throw new ContentCompileError(failures);
   }
-  const conflicts = findRouteConflicts(
-    compiled.map(({ file, result }) => ({ url: result.page.url, file })),
-  );
-
-  if (conflicts.length) {
-    throw new ContentRouteError(conflicts);
-  }
   const index: ContentIndex = {
     pages: [],
     entries: [],
-    paths: contentPaths(files),
+    paths,
     search: [],
   };
 
