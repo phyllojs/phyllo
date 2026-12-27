@@ -46,30 +46,11 @@ export function createTypeSource({ byFile, urls }: ContentPaths): string {
 }
 
 /**
- * 生成 .phyllo/mdx.d.ts 的声明内容。
- *
- * 通配声明必须位于脚本文件（无顶层 import/export），类型导入放在声明内部。
- *
- * @returns MDX 通配模块声明文本。
- */
-export function createMdxTypeSource(): string {
-  return [
-    '// 由 Phyllo 自动生成，请勿编辑。',
-    '',
-    "declare module '*.mdx' {",
-    "  import type { Frontmatter } from 'phyllo/types';",
-    '  export const frontmatter: Frontmatter;',
-    '}',
-    '',
-  ].join('\n');
-}
-
-/**
- * 生成类型声明并写入 .phyllo。
+ * 写入当前站点的页面地址和内容目录类型。
  *
  * @param project - 解析后的站点工程信息。
- * @param paths - 页面地址和内容目录。
- * @returns 写入的主声明文件路径。
+ * @param paths - 已通过冲突检查的页面路由。
+ * @returns 声明文件路径。
  */
 export async function writeTypes(
   project: Project,
@@ -77,10 +58,7 @@ export async function writeTypes(
 ): Promise<string> {
   const filename = join(project.workDir, 'types.d.ts');
 
-  await Promise.all([
-    writeIfChanged(filename, createTypeSource(paths)),
-    writeIfChanged(join(project.workDir, 'mdx.d.ts'), createMdxTypeSource()),
-  ]);
+  await writeIfChanged(filename, createTypeSource(paths));
 
   return filename;
 }

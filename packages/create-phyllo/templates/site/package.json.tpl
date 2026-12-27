@@ -19,7 +19,6 @@
     "@phyllo/cli": "^0.2.0",
     "@phyllo/core": "^0.2.0",
     "@types/bun": "^1.5.0",
-    "@types/mdx": "^2.0.14",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "typescript": "^6.0.3"

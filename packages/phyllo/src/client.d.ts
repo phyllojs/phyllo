@@ -1,47 +1,9 @@
-/**
- * CSS 由 Bun 打包器处理。声明 CSS 模块，使主题和站点可以直接导入样式文件，无需各自的类型声明。
- */
-declare module '*.css';
+import * as React from 'react';
 
-/**
- * 图片由 Phyllo 统一写入构建产物，导入结果是带内容哈希的地址。
- */
-declare module '*.avif' {
-  const url: string;
-  export default url;
-}
+import 'mdx';
+import './modules';
 
-declare module '*.gif' {
-  const url: string;
-  export default url;
-}
-
-declare module '*.ico' {
-  const url: string;
-  export default url;
-}
-
-declare module '*.jpeg' {
-  const url: string;
-  export default url;
-}
-
-declare module '*.jpg' {
-  const url: string;
-  export default url;
-}
-
-declare module '*.png' {
-  const url: string;
-  export default url;
-}
-
-declare module '*.svg' {
-  const url: string;
-  export default url;
-}
-
-declare module '*.webp' {
-  const url: string;
-  export default url;
+/** React 19 使用 React.JSX，MDX 的组件类型需要显式指定 JSX 命名空间。 */
+declare module 'mdx/types.js' {
+  export import JSX = React.JSX;
 }

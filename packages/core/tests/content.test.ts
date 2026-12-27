@@ -5,7 +5,7 @@ import type { Root } from 'hast';
 import type { Project } from '../src/config/project';
 import { compileContent } from '../src/content/compile';
 import { contentPaths, pageUrl } from '../src/content/paths';
-import { createMdxTypeSource, createTypeSource } from '../src/content/types';
+import { createTypeSource } from '../src/content/types';
 
 const project: Project = {
   root: '/site',
@@ -597,18 +597,4 @@ test('页面与目录类型', () => {
   expect(source).toContain('interface ContentDirectories {');
   expect(source).toContain('"zh": true;');
   expect(source).toContain('"zh/guide": true;');
-});
-
-test('MDX 通配声明内容', () => {
-  const source = createMdxTypeSource();
-
-  expect(source).toContain("declare module '*.mdx' {");
-  expect(source).toContain("import type { Frontmatter } from 'phyllo/types';");
-  expect(source).toContain('export const frontmatter: Frontmatter;');
-
-  // 脚本文件：声明块之前不能出现顶层 import/export。
-  expect(source.indexOf('declare module')).toBeLessThan(
-    source.indexOf('import type'),
-  );
-  expect(source).not.toContain('export {}');
 });

@@ -67,6 +67,20 @@ equal(themePackage.name, 'phyllo-theme-example');
 await siteFile.write(JSON.stringify({ ...sitePackage, overrides }));
 await themeFile.write(JSON.stringify({ ...themePackage, overrides }));
 
+// 独立主题不运行 sync，也能导入 MDX 组件和 frontmatter。
+await write(join(theme, 'src/intro.mdx'), '# Introduction');
+
+await write(
+  join(theme, 'src/check.tsx'),
+  [
+    "import Intro, { frontmatter } from './intro.mdx';",
+    '',
+    'export const element = <Intro components={{ h1: "h2" }} />;',
+    '// @ts-expect-error 自定义字段需要先判断类型。',
+    'export const author: string = frontmatter.author;',
+  ].join('\n'),
+);
+
 await $`bun install`.cwd(theme);
 await $`bun run typecheck --skipLibCheck false`.cwd(theme);
 await $`bun install`.cwd(site);

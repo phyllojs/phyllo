@@ -7,7 +7,7 @@
 
     "module": "Preserve",
     "moduleResolution": "bundler",
-    "types": ["bun", "mdx", "phyllo/client"],
+    "types": ["bun", "phyllo/client"],
     "allowImportingTsExtensions": true,
 
     "noEmit": true,
@@ -18,11 +18,5 @@
 
     "skipLibCheck": true
   },
-  "include": [
-    "phyllo.config.ts",
-    "content",
-    "themes",
-    "mdx-jsx.d.ts",
-    ".phyllo/*.d.ts"
-  ]
+  "include": ["phyllo.config.ts", "content", "themes", ".phyllo/types.d.ts"]
 }

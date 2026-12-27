@@ -1,4 +1,5 @@
 {
   "extends": "../tsconfig.json",
-  "include": ["phyllo.config.ts", "content", ".phyllo/*.d.ts"]
+  "compilerOptions": { "types": ["bun", "phyllo/client"] },
+  "include": ["phyllo.config.ts", "content", ".phyllo/types.d.ts"]
 }
