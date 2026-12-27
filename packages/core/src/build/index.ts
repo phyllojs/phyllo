@@ -1,14 +1,7 @@
-import {
-  file,
-  Glob,
-  ModuleGraph,
-  resolveSync,
-  write,
-} from 'bun';
-import { existsSync, realpathSync, statSync } from 'node:fs';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { realpathSync, statSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 
+import { Glob, ModuleGraph, resolveSync } from 'bun';
 import { type Resources, searchIndexPath } from 'phyllo';
 
 import {
@@ -35,6 +28,7 @@ import { bundle, configInputs, importBundle } from '../utils/module';
 import { findPackageRoot, isWithin, pathsOverlap } from '../utils/path';
 
 import { writeEntries } from './entries';
+import { assertOutputPaths, writeOutput } from './output';
 import { contentPlugin } from './plugin';
 
 /**
@@ -220,6 +214,8 @@ export async function collectStaticFiles(
       files.set(target, source);
     }
   }
+
+  assertOutputPaths(new Set([...routes.values(), ...files.keys()]));
 
   return files;
 }
@@ -408,117 +404,16 @@ export async function createBuild(
   };
 }
 
-/**
- * 校验全部产物路径位于输出目录内，防止越界写入。
- *
- * @param paths - 相对于输出目录的产物路径。
- * @param outdir - 输出目录的绝对路径。
- * @throws 任一目标越出输出目录时抛出错误。
- */
-export function assertOutputPaths(paths: Iterable<string>, outdir: string) {
-  const targets = [...paths];
-  const files = new Set(targets);
-
-  for (const path of targets) {
-    const target = join(outdir, path);
-
-    if (!isWithin(outdir, target)) {
-      throw new Error(`Output file escapes the output directory: ${path}`);
-    }
-
-    // 文件与目录前缀冲突：一个产物同时是另一个产物的父目录。
-    for (let current = path; ;) {
-      const separator = current.lastIndexOf('/');
-
-      if (separator < 0) {
-        break;
-      }
-      current = current.slice(0, separator);
-
-      if (files.has(current)) {
-        throw new Error(`Output paths conflict: ${current} and ${path}`);
-      }
-    }
-  }
-}
-
-/**
- * 按实际文件系统规则校验产物路径冲突。
- *
- * 在输出目录所在文件系统创建临时校验目录，按最终产物路径创建目录与排他占位文件：
- * 不区分大小写或归一化规则导致的冲突在此暴露，清理输出目录之前即可报错。
- *
- * @param paths - 最终产物路径。
- * @param outdir - 输出目录的绝对路径。
- * @throws 文件系统将多个产物视为同一路径时抛出错误。
- */
-export async function assertOutputFilesystem(
-  paths: Iterable<string>,
-  outdir: string,
-) {
-  await mkdir(outdir, { recursive: true });
-
-  // 唯一临时目录只属于本次校验，失败时不影响输出目录中的已有产物。
-  const probe = await mkdtemp(join(outdir, '.phyllo-output-check-'));
-
-  try {
-    for (const path of paths) {
-      const target = join(probe, path);
-
-      try {
-        await mkdir(dirname(target), { recursive: true });
-        // 排他创建：文件系统视为同一路径时失败。
-        await writeFile(target, '', { flag: 'wx' });
-      } catch (error) {
-        const code = (error as NodeJS.ErrnoException).code;
-
-        if (code === 'EEXIST' || code === 'ENOTDIR') {
-          throw new Error(`Output paths conflict on this filesystem: ${path}`, {
-            cause: error,
-          });
-        }
-        throw error;
-      }
-    }
-  } finally {
-    await rm(probe, { recursive: true, force: true });
-  }
-}
-
-/**
- * 构建静态站点并写入输出目录。
- *
- * @param directory - 站点根目录，默认为当前目录。
- * @returns 静态构建的结果。
- */
+/** 构建静态站点并在所有产物写入成功后替换输出目录。 */
 export async function build(directory = '.'): Promise<BuildResult> {
   const result = await createBuild(directory);
-  const outdir = result.project.outdir;
-  for (const [path, source] of result.staticFiles) {
-    result.files.set(path, file(source));
-  }
-  const paths = [...result.files.keys()];
-
-  // 先校验全部目标，失败时不清理已有的输出目录。
-  assertOutputPaths(paths, outdir);
-  await assertOutputFilesystem(paths, outdir);
-
-  // 与 Vite 的 emptyOutDir 行为一致：先清空输出目录，再原地写入。
-  await rm(outdir, { recursive: true, force: true });
-
-  for (const [path, content] of result.files) {
-    const target = join(outdir, path);
-
-    if (existsSync(target)) {
-      throw new Error(`Output file conflicts on this filesystem: ${path}`);
-    }
-    await write(target, content);
-  }
+  const { outdir } = result.project;
+  const files = await writeOutput(outdir, result.staticFiles, result.files);
 
   return {
     outdir,
     // 重定向来源只生成跳转页，不计入页面数。
     pages: result.routes.size - result.redirects.size,
-    files: [...result.files.keys()],
+    files,
   };
 }
