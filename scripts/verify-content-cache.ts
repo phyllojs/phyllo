@@ -221,7 +221,7 @@ try {
     throw new Error('初始构建未按配置值渲染标题与高亮。');
   }
 
-  if (initialBuild.files.has('_phyllo/search.json')) {
+  if (initialBuild.files.keys().some(path => path.startsWith('_phyllo/search-'))) {
     throw new Error('搜索关闭时不应生成索引。');
   }
 
@@ -241,7 +241,7 @@ try {
   }
 
   const searchCount = async (build: typeof reusedBuild) => {
-    const index = build.files.get('_phyllo/search.json');
+    const index = build.files.entries().find(([path]) => path.startsWith('_phyllo/search-'))?.at(1);
 
     if (index === undefined) {
       return 0;

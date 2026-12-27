@@ -2,7 +2,7 @@ import { realpathSync, statSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 
 import { Glob, ModuleGraph, resolveSync } from 'bun';
-import { type Resources, searchIndexPath } from 'phyllo';
+import type { Resources } from 'phyllo';
 
 import {
   type Project,
@@ -272,7 +272,8 @@ export async function createBuild(
 
   options.onSources?.({ project, directories, staticDirectories, themeRoot });
 
-  const index = await indexContent(project, compile, contentFiles);
+  const files = new Map<string, Blob | string>();
+  const index = await indexContent(project, compile, files, contentFiles);
   const redirects = resolveRedirects(project.config.redirects, index.paths.urls);
   const table = resolveRoutes(index.paths.urls, redirects.keys());
   const staticFiles = await collectStaticFiles(staticDirectories, table);
@@ -280,27 +281,6 @@ export async function createBuild(
   await writeTypes(project, index.paths);
 
   const { client, server } = await writeEntries(project, index, entryDir);
-  const files = new Map<string, Blob | string>();
-
-  if (project.config.search) {
-    files.set(
-      searchIndexPath.slice(1),
-      new Blob(
-        [
-          JSON.stringify(
-            index.search.filter(document => {
-              const [page] = document.url.split('#');
-
-              return !redirects.has(page!);
-            }),
-          ),
-        ],
-        {
-          type: 'application/json; charset=utf-8',
-        },
-      ),
-    );
-  }
   const resourceInputs = new Set<string>();
   const loader = {
     project,

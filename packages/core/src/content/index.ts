@@ -1,6 +1,7 @@
 import { readdir, realpath, stat } from 'node:fs/promises';
 import { dirname, join, relative, sep } from 'node:path';
 
+import { hash } from 'bun';
 import type { ContentPage, SearchDocument } from 'phyllo';
 
 import type { Project } from '../config/project';
@@ -18,8 +19,8 @@ export interface ContentIndex {
   entries: string[];
   /** 页面地址与内容目录。 */
   paths: ContentPaths;
-  /** 本地搜索索引文档。 */
-  search: SearchDocument[];
+  /** 启用本地搜索时生成的索引地址。 */
+  searchUrl?: string;
 }
 
 /**
@@ -170,6 +171,7 @@ export function logicalContentFile(
 export async function indexContent(
   project: Project,
   compile = createCompiler(project),
+  outputs: Map<string, Blob | string>,
   scanned?: readonly string[],
 ): Promise<ContentIndex> {
   const files = scanned ?? (await scanContent(project.content)).files;
@@ -192,19 +194,31 @@ export async function indexContent(
   if (failures.length) {
     throw new ContentCompileError(failures);
   }
-  const index: ContentIndex = {
-    pages: [],
-    entries: [],
-    paths,
-    search: [],
-  };
+  const pages: ContentPage[] = [];
+  const entries: string[] = [];
+  const search: SearchDocument[] = [];
 
   for (const { file, result } of compiled) {
+    pages.push(result.page);
+
+    // 重定向源页保留元数据，正文只在被显式导入时打包。
     if (!Object.hasOwn(project.config.redirects, result.page.url)) {
-      index.entries.push(file);
+      entries.push(file);
+      search.push(...result.search);
     }
-    index.pages.push(result.page);
-    index.search.push(...result.search);
   }
-  return index;
+
+  if (!project.config.search) {
+    return { paths, pages, entries };
+  }
+
+  const json = JSON.stringify(search);
+  const path = `_phyllo/search-${hash(json).toString(16)}.json`;
+
+  outputs.set(
+    path,
+    new Blob([json], { type: 'application/json; charset=utf-8' }),
+  );
+
+  return { paths, pages, entries, searchUrl: `/${path}` };
 }

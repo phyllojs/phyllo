@@ -41,8 +41,3 @@ export interface SearchDocument {
   /** 用于检索与摘要的纯文本。 */
   text: string;
 }
-
-/**
- * 本地搜索索引的地址。
- */
-export const searchIndexPath = '/_phyllo/search.json';

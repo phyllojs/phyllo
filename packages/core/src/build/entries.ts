@@ -1,7 +1,6 @@
 import { join, relative, sep } from 'node:path';
 
 import { file } from 'bun';
-import { searchIndexPath } from 'phyllo';
 import type { AppContext } from 'phyllo/render';
 
 import type { Project } from '../config/project';
@@ -43,11 +42,10 @@ function fill(source: string, values: Record<string, string>): string {
 /** 写入共享的应用模块，返回客户端与服务端的入口路径。 */
 export async function writeEntries(
   { config, content }: Project,
-  { pages, entries }: ContentIndex,
+  { pages, entries, searchUrl }: ContentIndex,
   entryDir: string,
 ) {
   const { title, description, lang, theme, redirects } = config;
-  const searchUrl = config.search ? searchIndexPath : undefined;
   const context: AppContext = {
     site: { title, description, lang, search: !!searchUrl },
     pages,
