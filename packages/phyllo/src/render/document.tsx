@@ -54,9 +54,7 @@ function isHeadPrelude({ tag, attrs }: HeadTag) {
 }
 
 /** 内联内容原样输出，避免 React 对字符串子节点再次转义。 */
-function renderHeadTag({ tag, attrs, innerHTML, textContent }: HeadTag, key: number) {
-  const content = innerHTML ?? textContent;
-
+function renderHeadTag({ tag, attrs, content }: HeadTag, key: number) {
   return createElement(tag, {
     ...attrs,
     key,

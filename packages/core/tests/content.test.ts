@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 
 import type { Root } from 'hast';
 
+import { resolveConfig } from '../src/config';
 import type { Project } from '../src/config/project';
 import { compileContent } from '../src/content/compile';
 import { contentPaths, pageUrl } from '../src/content/paths';
@@ -12,19 +13,13 @@ const project: Project = {
   content: '/site/content',
   outdir: '/site/dist',
   workDir: '/site/.phyllo',
-  head: [],
-  config: {
+  config: resolveConfig({
     theme: 'phyllo-theme-example',
     title: 'Site title',
     description: 'Site description',
-    content: 'content',
-    outdir: 'dist',
-    head: {},
-    redirects: {},
-    static: {},
     search: true,
-    markdown: { highlight: false, remarkPlugins: [], rehypePlugins: [] },
-  },
+    markdown: { highlight: false },
+  }),
 };
 
 test('页面路由映射', () => {

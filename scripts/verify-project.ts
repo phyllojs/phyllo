@@ -1,29 +1,18 @@
 import { join } from 'node:path';
 
+import { resolveConfig } from '../packages/core/src/config';
 import type { Project } from '../packages/core/src/config/project';
 
-/**
- * 验证脚本使用的最小工程信息。
- *
- * @param root - 临时站点根目录。
- * @returns 补齐默认值的工程信息。
- */
+/** 验证编译器使用的最小工程。 */
 export function verifyProject(root: string): Project {
   return {
     root,
     content: join(root, 'content'),
     outdir: join(root, 'dist'),
     workDir: join(root, '.phyllo'),
-    head: [],
-    config: {
+    config: resolveConfig({
       theme: 'phyllo-theme-verify',
-      content: 'content',
-      outdir: 'dist',
-      head: {},
-      redirects: {},
-      static: {},
-      search: false,
-      markdown: { highlight: false, remarkPlugins: [], rehypePlugins: [] },
-    },
+      markdown: { highlight: false },
+    }),
   };
 }

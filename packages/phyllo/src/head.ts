@@ -1,33 +1,37 @@
 import type { JSX } from 'react';
 
-type HeadAttributes<Tag extends keyof JSX.IntrinsicElements> = {
-  [
-    Key in keyof JSX.IntrinsicElements[Tag] as Key extends
-      'children' | 'key' | 'ref' | 'dangerouslySetInnerHTML' | `on${string}`
-      ? never
-      : Key
-  ]: Extract<
-    JSX.IntrinsicElements[Tag][Key],
-    string | number | boolean | undefined
-  >;
-};
+/** 显式排除不适用的正文字段，避免通过变量传入时绕过多余属性检查。 */
+type HeadEntry<Tag extends keyof JSX.IntrinsicElements, Fields = unknown> = {
+  [Key in keyof JSX.IntrinsicElements[Tag]]: Key extends
+    'children' | 'key' | 'ref' | 'dangerouslySetInnerHTML' | `on${string}`
+    ? never
+    : Extract<
+        JSX.IntrinsicElements[Tag][Key],
+        string | number | boolean | undefined
+      >;
+} & Fields & {
+    [Key in Exclude<'textContent' | 'innerHTML', keyof Fields>]?: never;
+  };
+
+type ScriptSource =
+  { src: string; textContent?: never } | { src?: never; textContent: string };
 
 /**
  * 站点配置中的 head 声明。
  */
 export interface HeadConfig {
   /** 单个 base 标签。 */
-  base?: HeadAttributes<'base'>;
+  base?: HeadEntry<'base'>;
   /** meta 标签数组。 */
-  meta?: HeadAttributes<'meta'>[];
+  meta?: HeadEntry<'meta'>[];
   /** link 标签数组，每项必须提供 href。 */
-  link?: (HeadAttributes<'link'> & { href: string })[];
+  link?: HeadEntry<'link', { href: string }>[];
   /** style 标签数组，每项通过 textContent 提供 CSS。 */
-  style?: (HeadAttributes<'style'> & { textContent: string })[];
-  /** script 标签数组，通过 src 或 textContent 提供脚本。 */
-  script?: (HeadAttributes<'script'> & { textContent?: string })[];
+  style?: HeadEntry<'style', { textContent: string }>[];
+  /** 每个脚本只能指定外部地址或内联代码。 */
+  script?: HeadEntry<'script', ScriptSource>[];
   /** noscript 标签数组，通过 innerHTML 提供内容。 */
-  noscript?: (HeadAttributes<'noscript'> & { innerHTML: string })[];
+  noscript?: HeadEntry<'noscript', { innerHTML: string }>[];
 }
 
 /**
@@ -35,13 +39,11 @@ export interface HeadConfig {
  */
 export interface HeadTag {
   /** 标签名。 */
-  tag: 'base' | 'meta' | 'link' | 'style' | 'script' | 'noscript';
+  tag: keyof HeadConfig;
   /** 标签属性，使用 React 的属性名。 */
   attrs: Record<string, string | number | boolean>;
-  /** 标签的文本内容。 */
-  textContent?: string;
-  /** 标签的原始 HTML 内容。 */
-  innerHTML?: string;
+  /** 已校验的内联脚本、样式或 noscript 内容。 */
+  content?: string;
 }
 
 /**

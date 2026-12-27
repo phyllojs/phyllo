@@ -89,11 +89,22 @@ await $`bun install`.cwd(site);
 await write(
   join(site, 'content/check.ts'),
   [
-    "import type { ContentPages } from 'phyllo';",
+    "import type { ContentPages, HeadConfig } from 'phyllo';",
     "import { frontmatter } from './index.mdx';",
     '',
     'export const nav = frontmatter.nav;',
     "export const url: keyof ContentPages = '/getting-started';",
+    '',
+    "const src = '/analytics.js';",
+    "const textContent = 'init()';",
+    'export const head: HeadConfig = { script: [{ src }, { textContent }] };',
+    '// @ts-expect-error 脚本必须指定来源。',
+    'export const missing: HeadConfig = { script: [{}] };',
+    '// @ts-expect-error 同一个脚本不能同时指定外部地址和内联代码。',
+    'export const mixed: HeadConfig = { script: [{ src, textContent }] };',
+    "const script = { textContent, innerHTML: 'init()' };",
+    '// @ts-expect-error 通过变量传入脚本也不能使用 innerHTML。',
+    'export const invalid: HeadConfig = { script: [script] };',
   ].join('\n'),
 );
 

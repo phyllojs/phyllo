@@ -309,7 +309,7 @@ export async function createBuild(
     const resources: Resources = {
       styles: style ? [buildOptions.publicPath + style] : [],
       scripts: [buildOptions.publicPath + basename(entry.path)],
-      head: project.head,
+      head: project.config.head,
     };
 
     for (const [url, filename] of table.routes) {

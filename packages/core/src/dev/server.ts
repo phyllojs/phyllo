@@ -559,7 +559,8 @@ async function startServer(directory: string, options: DevOptions) {
       return response;
     }
     const head = {
-      tags: [] as HeadTag[],
+      styles: [] as HeadTag[],
+      scripts: [] as HeadTag[],
       current: undefined as HeadTag | undefined,
     };
 
@@ -579,12 +580,17 @@ async function startServer(directory: string, options: DevOptions) {
           };
 
           head.current = tag;
-          head.tags.push(tag);
+
+          if (tag.tag === 'script') {
+            head.scripts.push(tag);
+          } else {
+            head.styles.push(tag);
+          }
         },
         text(chunk) {
           const tag = head.current!;
 
-          tag.textContent = (tag.textContent ?? '') + chunk.text;
+          tag.content = (tag.content ?? '') + chunk.text;
         },
       })
       .transform(response)
@@ -599,7 +605,7 @@ async function startServer(directory: string, options: DevOptions) {
       const html = await build.render(url, {
         styles: [],
         scripts: [],
-        head: [...build.project.head, ...head.tags],
+        head: [...head.styles, ...build.project.config.head, ...head.scripts],
       });
 
       return new Response(html, { headers });
@@ -679,7 +685,7 @@ async function startServer(directory: string, options: DevOptions) {
     if (previous) {
       if (
         state.error !== undefined ||
-        !deepEquals(previous.project.head, next.project.head) ||
+        !deepEquals(previous.project.config.head, next.project.config.head) ||
         !deepEquals(previous.redirects, next.redirects) ||
         !deepEquals(previousDirectories, sources?.staticDirectories)
       ) {

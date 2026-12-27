@@ -20,7 +20,7 @@ test('head 声明保留 React 属性名', () => {
       attrs: { rel: 'stylesheet', href: '/a.css', className: 'theme' },
     },
     { tag: 'script', attrs: { src: '/a.js', noModule: true } },
-    { tag: 'style', attrs: {}, textContent: 'a {}' },
+    { tag: 'style', attrs: {}, content: 'a {}' },
   ]);
 });
 
@@ -33,55 +33,75 @@ test('head 运行时约束', () => {
     'head.style content cannot contain a closing style tag.',
   );
 
-  expect(() => resolveHead({ unknown: [] } as never)).toThrow(
+  expect(() => resolveHead({ unknown: [] })).toThrow(
     'Unknown head tag: unknown.',
   );
 
-  expect(() => resolveHead({ meta: 'utf-8' } as never)).toThrow(
+  expect(() => resolveHead({ meta: 'utf-8' })).toThrow(
     'head.meta must be an array.',
   );
 
-  expect(() => resolveHead({ meta: [null] } as never)).toThrow(
+  expect(() => resolveHead({ meta: [null] })).toThrow(
     'head.meta entries must be objects.',
   );
 
-  expect(() => resolveHead({ link: [{ href: {} }] } as never)).toThrow(
+  expect(() => resolveHead({ link: [{ href: {} }] })).toThrow(
     'Head attribute href must be a string, number or boolean.',
   );
 
-  expect(() => resolveHead({ link: [{}] } as never)).toThrow(
-    'head.link entries must include a string href.',
-  );
-
-  for (const href of [123, true, false]) {
-    expect(() => resolveHead({ link: [{ href }] } as never)).toThrow(
-      'head.link entries must include a string href.',
+  for (const href of [undefined, '', ' ', 123, true]) {
+    expect(() => resolveHead({ link: [{ href }] })).toThrow(
+      'head.link href must be a non-empty string.',
     );
   }
 
-  expect(() => resolveHead({ style: [{}] } as never)).toThrow(
+  expect(() => resolveHead({ style: [{}] })).toThrow(
     'head.style entries must include a string textContent.',
   );
 
-  expect(() => resolveHead({ noscript: [{}] } as never)).toThrow(
+  expect(() => resolveHead({ noscript: [{}] })).toThrow(
     'head.noscript entries must include a string innerHTML.',
   );
+});
 
-  // 已提供的空字符串按现有约定保留。
-  expect(resolveHead({ link: [{ href: '' }] })).toEqual([
-    {
-      tag: 'link',
-      attrs: { href: '' },
-      textContent: undefined,
-      innerHTML: undefined,
-    },
-  ]);
+test('脚本来源二选一', () => {
+  const src = '/analytics.js';
+  const textContent = 'init()';
+
+  for (const script of [{}, { src, textContent }]) {
+    expect(() => resolveHead({ script: [script] })).toThrow(
+      'head.script entries must specify either src or textContent.',
+    );
+  }
+
+  for (const value of ['', ' ', true]) {
+    expect(() => resolveHead({ script: [{ src: value }] })).toThrow(
+      'head.script src must be a non-empty string.',
+    );
+  }
+});
+
+test('拒绝不支持的头部属性', () => {
+  const textContent = 'init()';
+  const innerHTML = '</script>';
+
+  for (const head of [
+    { script: [{ textContent, innerHTML }] },
+    { script: [{ textContent, SRC: '/analytics.js' }] },
+    { script: [{ textContent, 'data-phyllo-resources': '' }] },
+    { style: [{ textContent, innerHTML }] },
+    { noscript: [{ textContent, innerHTML }] },
+    { meta: [{ textContent }] },
+    { link: [{ href: '/custom.css', children: 'CSS' }] },
+  ]) {
+    expect(() => resolveHead(head)).toThrow('does not accept');
+  }
 });
 
 test('配置缺省值', () => {
   expect(resolveConfig({ theme: 'phyllo-theme-example' })).toEqual({
     theme: 'phyllo-theme-example',
-    head: {},
+    head: [],
     redirects: {},
     search: false,
     content: 'content',
@@ -107,7 +127,7 @@ test('配置缺省值', () => {
     search: true,
     content: 'docs',
     outdir: 'public',
-    head: { meta: [{ name: 'theme-color', content: '#fff' }] },
+    head: [{ tag: 'meta', attrs: { name: 'theme-color', content: '#fff' } }],
   });
   expect(resolved.markdown.highlight).toBe(false);
 });

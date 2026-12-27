@@ -6,14 +6,28 @@ import validate from 'validate-npm-package-name';
 
 import { isNonRootPath } from '../routing/routes';
 
-/** head 声明允许的标签。 */
-const HEAD_TAGS = new Set<string>([
-  'base',
-  'meta',
-  'link',
+/** 各标签接受的内联内容字段，空元素没有正文。 */
+const HEAD_CONTENT = {
+  base: null,
+  meta: null,
+  link: null,
+  style: 'textContent',
+  script: 'textContent',
+  noscript: 'innerHTML',
+} as const satisfies Record<
+  keyof HeadConfig,
+  'textContent' | 'innerHTML' | null
+>;
+
+/** 不能作为普通 HTML 属性传给 React 的字段。 */
+const RESERVED_HEAD_PROPS = new Set([
+  'textcontent',
+  'innerhtml',
+  'children',
+  'dangerouslysetinnerhtml',
+  'key',
+  'ref',
   'style',
-  'script',
-  'noscript',
 ]);
 
 /** 排除数组、Map 等无法按配置字段读取的值。 */
@@ -97,10 +111,6 @@ function validateConfig(value: unknown): asserts value is Config {
     invalid('description', 'a string');
   }
 
-  if (value.head !== undefined && !isObject(value.head)) {
-    invalid('head', 'an object');
-  }
-
   if (value.redirects !== undefined && !isObject(value.redirects)) {
     invalid('redirects', 'an object');
   }
@@ -170,13 +180,13 @@ function validateConfig(value: unknown): asserts value is Config {
   }
 }
 
-/** 补齐配置默认值。 */
+/** 补齐默认值并把 head 声明转换为渲染所需的标签。 */
 export function resolveConfig(value: unknown) {
   validateConfig(value);
 
   return {
     ...value,
-    head: value.head ?? {},
+    head: resolveHead(value.head),
     redirects: value.redirects ?? {},
     search: value.search ?? false,
     content: value.content ?? 'content',
@@ -200,9 +210,13 @@ export function resolveConfig(value: unknown) {
  * @returns 按声明顺序排列的标签数组。
  * @throws 标签名、结构、属性值或内联内容不合法时抛出错误。
  */
-export function resolveHead(head: Config['head']): HeadTag[] {
+export function resolveHead(head: unknown): HeadTag[] {
   if (head === undefined) {
     return [];
+  }
+
+  if (!isObject(head)) {
+    invalid('head', 'an object');
   }
   const tags: HeadTag[] = [];
 
@@ -211,78 +225,62 @@ export function resolveHead(head: Config['head']): HeadTag[] {
       continue;
     }
 
-    if (!HEAD_TAGS.has(tag)) {
+    if (!Object.hasOwn(HEAD_CONTENT, tag)) {
       throw new Error(`Unknown head tag: ${tag}.`);
     }
     const name = tag as HeadTag['tag'];
+    const declarations = name === 'base' ? [value] : value;
 
-    if (name !== 'base' && !Array.isArray(value)) {
+    if (!Array.isArray(declarations)) {
       throw new Error(`head.${name} must be an array.`);
     }
-    const declarations = name === 'base' ? [value] : value;
 
     for (const declaration of declarations) {
       if (!isObject(declaration)) {
         throw new Error(`head.${name} entries must be objects.`);
       }
-      const { textContent, innerHTML, ...attributes } = declaration;
-
-      if (textContent !== undefined && typeof textContent !== 'string') {
-        throw new Error(`head.${name} textContent must be a string.`);
-      }
-
-      if (innerHTML !== undefined && typeof innerHTML !== 'string') {
-        throw new Error(`head.${name} innerHTML must be a string.`);
-      }
-      const attrs = normalizeAttributes(attributes);
-      const content = textContent ?? innerHTML ?? '';
-
-      // 已公开的必填字段：缺失时给出字段级错误，空字符串按现有约定保留。
-      if (name === 'link' && typeof attrs.href !== 'string') {
-        throw new Error('head.link entries must include a string href.');
-      }
-
-      if (name === 'style' && typeof textContent !== 'string') {
-        throw new Error(
-          'head.style entries must include a string textContent.',
-        );
-      }
-
-      if (name === 'noscript' && typeof innerHTML !== 'string') {
-        throw new Error(
-          'head.noscript entries must include a string innerHTML.',
-        );
-      }
-
-      if (
-        (name === 'script' || name === 'style' || name === 'noscript') &&
-        new RegExp(`</${name}[\\s/>]`, 'i').test(content)
-      ) {
-        throw new Error(
-          `head.${name} content cannot contain a closing ${name} tag.`,
-        );
-      }
-      tags.push({ tag: name, attrs, textContent, innerHTML });
+      tags.push(resolveHeadTag(name, declaration));
     }
   }
   return tags;
 }
 
-/**
- * 过滤未设置的属性，保留 React 的属性名。
- *
- * @param attributes - 标签属性。
- * @returns 用于渲染的属性集合。
- * @throws 属性值不是字符串、数字或布尔值时抛出错误。
- */
-function normalizeAttributes(
-  attributes: Record<string, unknown>,
-): HeadTag['attrs'] {
-  const attrs: HeadTag['attrs'] = {};
+/** 只把普通属性交给 React，正文单独校验并原样保留。 */
+function resolveHeadTag(
+  tag: HeadTag['tag'],
+  declaration: Record<string, unknown>,
+): HeadTag {
+  const field = HEAD_CONTENT[tag];
+  const result: HeadTag = { tag, attrs: {} };
 
-  for (const [name, value] of Object.entries(attributes)) {
+  for (const [name, value] of Object.entries(declaration)) {
     if (value === undefined) {
       continue;
+    }
+
+    if (name === field) {
+      if (typeof value !== 'string') {
+        invalid(`head.${tag} ${field}`, 'a string');
+      }
+
+      if (new RegExp(`</${tag}[\\s/>]`, 'i').test(value)) {
+        throw new Error(
+          `head.${tag} content cannot contain a closing ${tag} tag.`,
+        );
+      }
+      result.content = value;
+      continue;
+    }
+
+    const attribute = name.toLowerCase();
+
+    if (
+      RESERVED_HEAD_PROPS.has(attribute) ||
+      attribute.startsWith('on') ||
+      (attribute === 'src' && (tag !== 'script' || name !== 'src')) ||
+      (tag === 'script' && attribute === 'data-phyllo-resources')
+    ) {
+      throw new Error(`head.${tag} does not accept ${name}.`);
     }
 
     if (
@@ -290,11 +288,33 @@ function normalizeAttributes(
       typeof value !== 'number' &&
       typeof value !== 'boolean'
     ) {
+      invalid(`Head attribute ${name}`, 'a string, number or boolean');
+    }
+    result.attrs[name] = value;
+  }
+
+  const { attrs, content } = result;
+
+  if (tag === 'script') {
+    const external = attrs.src !== undefined;
+    const inline = content !== undefined;
+
+    if (external === inline) {
       throw new Error(
-        `Head attribute ${name} must be a string, number or boolean.`,
+        'head.script entries must specify either src or textContent.',
       );
     }
-    attrs[name] = value;
+  } else if (field && content === undefined) {
+    throw new Error(`head.${tag} entries must include a string ${field}.`);
   }
-  return attrs;
+
+  if (tag === 'link' || attrs.src !== undefined) {
+    const key = tag === 'link' ? 'href' : 'src';
+    const url = attrs[key];
+
+    if (typeof url !== 'string' || !url.trim()) {
+      invalid(`head.${tag} ${key}`, 'a non-empty string');
+    }
+  }
+  return result;
 }

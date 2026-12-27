@@ -287,8 +287,13 @@ try {
   const url = `/_phyllo/media/${hash(logo).toString(16)}.svg`;
   const page = await waitFor(first.url, '/article', 200, url);
 
+  const styles = page.match(/<link [^>]*rel="stylesheet"[^>]*>/g) ?? [];
 
   ok(page.includes('PLAIN_ONE'), '页面应包含导入的片段。');
+
+  if (styles.length < 2 || !styles.at(-1)?.includes('href="/custom.css"')) {
+    throw new Error('站点样式应在主题样式之后加载。');
+  }
 
   // 生成文件和未引用的文件不应触发重建。
   const stable = await buildCount();

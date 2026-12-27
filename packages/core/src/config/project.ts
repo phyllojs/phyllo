@@ -5,8 +5,7 @@ import { file, type ModuleGraph } from 'bun';
 
 import { resolvePath } from '../utils/fs';
 import { isWithin, pathsOverlap } from '../utils/path';
-import type { HeadTag } from 'phyllo';
-import { resolveConfig, resolveHead } from './index';
+import { resolveConfig } from './index';
 
 /** 保留缺失的站点目录路径，开发服务可在目录创建后重试。 */
 export class MissingDirectoryError extends Error {
@@ -32,7 +31,6 @@ export interface Project {
   workDir: string;
   /** 补齐默认值后的站点配置。 */
   config: ReturnType<typeof resolveConfig>;
-  head: HeadTag[];
 }
 
 /**
@@ -138,5 +136,5 @@ export async function loadProject(
     throw new Error('outdir must be a separate directory inside the project.');
   }
 
-  return { root, content, outdir, workDir, config, head: resolveHead(config.head) };
+  return { root, content, outdir, workDir, config };
 }
