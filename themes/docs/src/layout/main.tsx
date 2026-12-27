@@ -19,16 +19,20 @@ export function Main({ id, children }: { id: string; children?: ReactNode }) {
         <article className="doc-content">{children}</article>
       ) : layout === 'doc' ? (
         <>
-          <nav className="doc-breadcrumb" aria-label={text.breadcrumb}>
-            <ol>
-              <li>
-                <a href={home}>{text.home}</a>
-              </li>
-              {breadcrumbs.map((label, index) => (
-                <li key={index}>{label}</li>
-              ))}
-            </ol>
-          </nav>
+          {(home || breadcrumbs.length > 0) && (
+            <nav className="doc-breadcrumb" aria-label={text.breadcrumb}>
+              <ol>
+                {home && (
+                  <li>
+                    <a href={home}>{text.home}</a>
+                  </li>
+                )}
+                {breadcrumbs.map((label, index) => (
+                  <li key={index}>{label}</li>
+                ))}
+              </ol>
+            </nav>
+          )}
           <article className="doc-content">{children}</article>
           {(previous || next) && (
             <nav className="doc-pagination" aria-label={text.pagination}>

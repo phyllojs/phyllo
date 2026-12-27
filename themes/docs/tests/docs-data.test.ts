@@ -67,6 +67,12 @@ test('语言范围解析', () => {
     contentPage('/zh/guide', '指南'),
     contentPage('/en/guide', 'Guide'),
   ];
+  const home = resolveDocs({ site: {}, page: currentPage('/zh'), pages });
+
+  expect(home.languages.find(item => item.lang === 'en')).toMatchObject({
+    url: undefined,
+  });
+
   const data = resolveDocs({
     site: { title: 'Site' },
     page: currentPage('/zh/guide'),
@@ -88,6 +94,19 @@ test('语言范围解析', () => {
     current: true,
     url: '/zh/guide',
   });
+
+  const english = resolveDocs({
+    site: {},
+    page: currentPage('/en/guide'),
+    pages,
+  });
+
+  expect(english.home).toBeUndefined();
+  expect(english.searchDirectory).toBe('en');
+
+  expect(english.languages.find(item => item.lang === 'zh-CN')?.url).toBe(
+    '/zh/guide',
+  );
 });
 
 test('语言范围不能嵌套，与配置顺序无关', () => {
@@ -124,7 +143,7 @@ test('语言范围按完整路径段匹配', () => {
     ],
   });
 
-  expect(data.home).toBe('/docs/zhongwen');
+  expect(data.home).toBeUndefined();
   expect(data.lang).toBe('en');
   expect(data.searchDirectory).toBe('docs/zhongwen');
 });
@@ -187,6 +206,24 @@ test('多语言首页覆盖根导航配置', () => {
   expect(data.isHome).toBe(true);
   expect(data.layout).toBe('home');
   expect(data.site.nav).toEqual([{ label: '本地', href: '/zh' }]);
+
+  const root = resolveDocs({ site: {}, page: currentPage('/'), pages });
+
+  expect(root.nav).toEqual([{ label: 'Root', href: '/zh' }]);
+  expect(data.nav).toEqual([{ label: '本地', href: '/zh' }]);
+});
+
+test('语言首页地址冲突', () => {
+  const root = contentPage('/', 'Home', {
+    locales: { '/en/': { lang: 'en', label: 'English' } },
+  });
+  const article = { ...contentPage('/en', 'English'), filePath: 'en.mdx' };
+
+  expect(() =>
+    resolveDocs({ site: {}, page: root, pages: [root, article] }),
+  ).toThrow(
+    'Locale /en/ conflicts with en.mdx. Use en/index.mdx for the locale home page.',
+  );
 });
 
 test('多语言首页导航空值处理', () => {

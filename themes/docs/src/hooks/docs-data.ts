@@ -429,6 +429,14 @@ function indexDocs(pages: readonly ContentPage[]) {
       const url = prefix.slice(0, -1);
       const home = articlesByUrl.get(url);
 
+      if (home && !/\/index\.mdx?$/.test(home.filePath)) {
+        const path = home.filePath.replace(/(\.mdx?)$/, '/index$1');
+
+        throw new Error(
+          `Locale ${prefix} conflicts with ${home.filePath}. Use ${path} for the locale home page.`,
+        );
+      }
+
       return { lang, label: value.label, url, home };
     },
   );
@@ -515,7 +523,7 @@ export function resolveDocs(input: DocsInput) {
     pageIndexes.get(allPages) ?? indexDocs(allPages);
   const frontmatter = page.frontmatter as DocsFrontmatter;
   const currentLocale = locales.find(locale => within(page.url, locale.url));
-  const home = currentLocale?.url ?? '/';
+  const home = currentLocale ? currentLocale.home?.url : '/';
   const homeNav = (
     currentLocale?.home?.frontmatter as DocsFrontmatter | undefined
   )?.nav;
