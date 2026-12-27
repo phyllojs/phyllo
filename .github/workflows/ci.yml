@@ -2,9 +2,10 @@ name: CI
 
 on:
   pull_request:
-  push:
-    branches:
-      - master
+  workflow_call:
+    inputs:
+      pages:
+        type: boolean
 
 jobs:
   verify:
@@ -14,11 +15,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
 
       - name: Install dependencies
         run: bun ci --ignore-scripts
@@ -29,14 +30,14 @@ jobs:
       - name: Lint
         run: bun run lint
 
-      - name: Typecheck
-        run: bun run typecheck
-
       - name: Test
         run: bun run test
 
       - name: Build docs
         run: bun run --cwd docs build
+
+      - name: Typecheck
+        run: bun run typecheck
 
       - name: Verify content cache
         run: bun scripts/verify-content-cache.ts
@@ -64,3 +65,9 @@ jobs:
 
       - name: Verify theme source
         run: bun scripts/verify-theme-source.ts
+
+      - name: Upload Pages artifact
+        if: inputs.pages
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs/dist
