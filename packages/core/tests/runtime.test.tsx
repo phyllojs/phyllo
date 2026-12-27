@@ -166,6 +166,40 @@ test('未知页面', async () => {
   );
 });
 
+test('片段锚点冲突', async () => {
+  function Install() {
+    return <h2 id="install">Install</h2>;
+  }
+
+  const render = createRenderer(async () => (
+    <>
+      <Install />
+      <Install />
+    </>
+  ));
+
+  await expect(render('/guide', { styles: [], scripts: [] })).rejects.toThrow(
+    'Duplicate anchor #install in /guide',
+  );
+});
+
+test('锚点按页面隔离', async () => {
+  const render = createRenderer(async () => (
+    <>
+      <template>
+        <h2 id="install">Install</h2>
+      </template>
+      <h2 id="install">Install</h2>
+    </>
+  ));
+
+  for (const url of ['/guide', '/reference']) {
+    const html = await render(url, { styles: [], scripts: [] });
+
+    expect(html).toContain('<h2 id="install">Install</h2>');
+  }
+});
+
 test('缺少正文模块', async () => {
   const render = createRenderer(
     createApp({ ...APP, Layout: Document, loaders: {} }),

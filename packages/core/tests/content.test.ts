@@ -162,14 +162,19 @@ test('frontmatter 描述', async () => {
   expect(result.page.description).toBe('Desc');
 });
 
-test('锚点去重', async () => {
-  await expect(
-    compileContent(
-      project,
-      '/site/content/example.mdx',
-      ['## One \\{#same\\}', '', '## Two \\{#same\\}'].join('\n'),
-    ),
-  ).rejects.toThrow('Duplicate anchor #same in /example');
+test('自动锚点避开显式锚点', async () => {
+  const { search } = await compileContent(
+    project,
+    '/site/content/guide.mdx',
+    ['## Install', '', '## Install', '', '## Setup \\{#install\\}'].join('\n'),
+  );
+
+  expect(search.map(section => section.url)).toEqual([
+    '/guide',
+    '/guide#install-2',
+    '/guide#install-3',
+    '/guide#install',
+  ]);
 });
 
 test('相对链接改写', async () => {
@@ -211,6 +216,26 @@ test('搜索分节', async () => {
     heading: 'Section',
     text: 'body',
   });
+});
+
+test('重复锚点按页面收录', async () => {
+  const { search } = await compileContent(
+    project,
+    '/site/content/guide.mdx',
+    [
+      'export const Tab = ({ active, children }) => active ? children : null;',
+      '<Tab active><h2 id="setup">npm</h2>npm install</Tab>',
+      '<Tab><h2 id="setup">Bun</h2>bun add</Tab>',
+      '## Setup',
+    ].join('\n\n'),
+  );
+  const [page] = search;
+
+  expect(search.map(section => section.url)).toEqual([
+    '/guide',
+    '/guide#setup-2',
+  ]);
+  expect(page?.text).toBe('npm npm install Bun bun add');
 });
 
 test.each(['md', 'mdx'])('搜索文本保留行内词语与块分隔（%s）', async format => {

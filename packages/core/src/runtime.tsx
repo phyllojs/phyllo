@@ -7,7 +7,7 @@ import { renderToString } from 'react-dom/server';
  *
  * @param app - 站点应用。
  * @returns 把页面渲染为完整 HTML 的函数。
- * @throws 主题未按约定输出头部资源时抛出错误。
+ * @throws 页面锚点重复或主题未按约定输出头部资源时抛出错误。
  */
 export function createRenderer(app: SiteApp) {
   return async (url: string, resources: Resources) => {
@@ -18,6 +18,9 @@ export function createRenderer(app: SiteApp) {
     }
     const output = renderToString(tree);
     const head = { required: false, included: false };
+    const anchors = new Set<string>();
+
+    let skipAnchors = false;
 
     // 片段中误放的 HeadResources 也要报错，避免再次插入资源。
     new HTMLRewriter()
@@ -29,6 +32,32 @@ export function createRenderer(app: SiteApp) {
       .on('head > script[data-phyllo-resources][type="application/json"]', {
         element() {
           head.included = true;
+        },
+      })
+      .on('[id], head, template', {
+        element(element) {
+          if (skipAnchors) {
+            return;
+          }
+
+          // 头部资源不参与校验，模板内容属于独立的文档片段。
+          if (element.tagName === 'head' || element.tagName === 'template') {
+            skipAnchors = true;
+
+            element.onEndTag(() => {
+              skipAnchors = false;
+            });
+          }
+          const id = element.getAttribute('id');
+
+          if (!id) {
+            return;
+          }
+
+          if (anchors.has(id)) {
+            throw new Error(`Duplicate anchor #${id} in ${url}`);
+          }
+          anchors.add(id);
         },
       })
       .transform(output);

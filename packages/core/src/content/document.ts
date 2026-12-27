@@ -206,7 +206,7 @@ function normalizeText(text: string) {
  * @throws 同一文档重复声明 id 时抛出错误。
  */
 export function analyzeDocument(tree: Root, url: string, search: boolean) {
-  const used = new Set<string>();
+  const idCounts = new Map<string, number>();
   const initial = { url, heading: '', text: '' };
   const sections: DocumentSection[] = search ? [initial] : [];
 
@@ -234,11 +234,8 @@ export function analyzeDocument(tree: Root, url: string, search: boolean) {
     }
     const id = elementId(node);
 
-    if (typeof id === 'string') {
-      if (used.has(id)) {
-        throw new Error(`Duplicate anchor #${id} in ${url}`);
-      }
-      used.add(id);
+    if (typeof id === 'string' && id) {
+      idCounts.set(id, (idCounts.get(id) ?? 0) + 1);
     }
 
     if ('children' in node) {
@@ -280,10 +277,10 @@ export function analyzeDocument(tree: Root, url: string, search: boolean) {
 
         id = base;
 
-        for (let suffix = 2; used.has(id); suffix += 1) {
+        for (let suffix = 2; idCounts.has(id); suffix += 1) {
           id = `${base}-${suffix}`;
         }
-        used.add(id);
+        idCounts.set(id, 1);
 
         if (node.type === 'element') {
           node.properties.id = id;
@@ -300,7 +297,7 @@ export function analyzeDocument(tree: Root, url: string, search: boolean) {
         title ||= heading;
 
         return true;
-      } else if (search && typeof id === 'string') {
+      } else if (search && typeof id === 'string' && idCounts.get(id) === 1) {
         current = {
           url: `${url}#${encodeURIComponent(id)}`,
           heading,
@@ -309,7 +306,7 @@ export function analyzeDocument(tree: Root, url: string, search: boolean) {
         sections.push(current);
       }
 
-      return !search || typeof id === 'string';
+      return !search || (typeof id === 'string' && idCounts.get(id) === 1);
     },
   );
 
