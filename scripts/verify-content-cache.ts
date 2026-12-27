@@ -194,7 +194,7 @@ try {
     join(site, 'phyllo.config.ts'),
     [
       '',
-      `const options = await Bun.file(${JSON.stringify(options)}).json();`,
+      `import options from ${JSON.stringify(options)};`,
       '',
       'export default {',
       "  theme: 'phyllo-theme-docs',",

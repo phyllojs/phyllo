@@ -1,20 +1,37 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { existsSync, lstatSync, watch, type WatchEventType } from 'node:fs';
+import { realpath, rm } from 'node:fs/promises';
 import {
-  type BunPlugin,
-  type HTMLBundle,
+  basename,
+  dirname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+  sep,
+} from 'node:path';
+import { setImmediate } from 'node:timers/promises';
+
+import {
   argv,
-  file,
+  type BunPlugin,
+  deepEquals,
   hash,
+  file,
+  type HTMLBundle,
+  plugin,
   serve,
   write,
 } from 'bun';
-import { lstatSync, watch } from 'node:fs';
-import { realpath, rm } from 'node:fs/promises';
-import { dirname, join, relative, resolve, sep } from 'node:path';
-
 import type { HeadTag } from 'phyllo';
 import { find, hastToReact, html } from 'property-information';
 
-import { type BuildSources, type SiteBuild, collectStaticFiles, createBuild } from '../build';
+import {
+  type BuildSources,
+  collectStaticFiles,
+  createBuild,
+  type SiteBuild,
+} from '../build';
 import {
   ASSET_MODULE,
   assetModule,
@@ -22,17 +39,18 @@ import {
   resolveAsset,
 } from '../build/assets';
 import { resolveSiteRuntime } from '../build/plugin';
+import { MissingDirectoryError } from '../config/project';
+import { pageFile } from '../content';
 import {
   ContentCompileError,
   ContentRouteError,
   logicalContentFile,
 } from '../content';
 import { loadContent } from '../content/compile';
-import { writeIfChanged } from '../utils/fs';
-import { isWithin } from '../utils/path';
-
 import { contentBridgePath, contentSources } from './content';
-
+import { writeIfChanged } from '../utils/fs';
+import { modulePath } from '../utils/module';
+import { isWithin } from '../utils/path';
 import type { DevOptions } from './index';
 
 /**
@@ -46,15 +64,17 @@ interface DevServerState {
   error?: unknown;
   /** 正在进行的重建。 */
   pending?: Promise<void>;
-  /** 是否有变化等待重建。 */
-  dirty: boolean;
   /** 服务器是否已停止。 */
   closed: boolean;
 }
 
-const state: DevServerState = { dirty: false, closed: false };
+type Update = 'build' | 'static' | 'reload';
 
+const state: DevServerState = { closed: false };
+
+// dev 启动子进程时已将工作目录设为站点的真实路径。
 const ROOT = process.cwd();
+const PUBLIC = join(ROOT, 'public');
 
 // 区分 JS 导入的地址模块与 CSS 引用的原始图片。
 const ASSET_SUFFIX = '?phyllo';
@@ -346,10 +366,14 @@ function decodePath(pathname: string): string | undefined {
  * @param options - 开发服务器选项。
  */
 async function startServer(directory: string, options: DevOptions) {
-  // 站内路径统一使用真实路径，避免符号链接路径与工程解析结果不一致时入口模块无法加载。
-  const root = await realpath(resolve(directory));
-  const watchers = new Map<string, ReturnType<typeof watch>>();
   const failures = new Map<string, unknown>();
+  const watchers = new Map<string, ReturnType<typeof watch>>();
+  const entryDir = join(ROOT, '.phyllo', 'dev');
+  const reloadEntry = join(entryDir, 'reload.ts');
+  const updates = new Set<Update>();
+
+  // 失败时保留已发现的依赖，下一次成功后直接使用该次构建的文件集合。
+  let inputs = new Set<string>();
 
   /**
    * 最新解析成功的构建来源。
@@ -360,13 +384,14 @@ async function startServer(directory: string, options: DevOptions) {
   let sources: BuildSources | undefined;
 
   /**
-   * 记录全局错误，并把内容错误按页面地址隔离。
+   * 记录整站构建错误并监听待修复的依赖。
    *
    * @param error - 原始错误。
    */
   function reportError(error: unknown) {
     console.error(error);
     state.error = error;
+
     failures.clear();
 
     if (error instanceof ContentCompileError) {
@@ -378,41 +403,127 @@ async function startServer(directory: string, options: DevOptions) {
         failures.set(conflict.url, error);
       }
     }
+    if (error instanceof MissingDirectoryError) {
+      watchMissing(error.path);
+    }
+
+    // 解析失败的相对导入还没有进入加载阶段，补回文件时也要重建。
+    for (const message of error instanceof AggregateError
+      ? error.errors
+      : [error]) {
+      if (message instanceof ResolveMessage) {
+        const source = message.position?.file ?? message.referrer;
+
+        watchInput(source);
+
+        if (message.specifier.startsWith('.')) {
+          watchMissing(resolve(dirname(source), message.specifier));
+        }
+      } else if (
+        message instanceof BuildMessage &&
+        message.position?.namespace === 'file'
+      ) {
+        watchInput(message.position.file);
+      }
+    }
   }
 
-  /**
-   * 判断变化路径是否属于支持的内容源：`content/` 内，或目录链接的真实映射目录下。
-   *
-   * 隐藏片段目录（如 `.fragments`）属于支持的内容导入，需要参与服务端重建。
-   *
-   * @param changed - 变化的绝对路径。
-   * @returns 属于内容源时为 `true`。
-   */
-  function isContentSource(changed: string) {
-    let current = changed;
-
-    for (;;) {
-      if (sources?.directories.has(current)) {
-        return true;
-      }
-      const parent = dirname(current);
-
-      if (parent === current) {
-        return false;
-      }
-      current = parent;
+  /** 新文章和目录链接还没有进入上轮的依赖图。 */
+  function isContentChange(path: string, event: WatchEventType) {
+    if (!sources) {
+      return false;
     }
+    const { project, directories } = sources;
+
+    if (directories.has(path)) {
+      return true;
+    }
+    const directory = directories.get(dirname(path));
+
+    if (!directory) {
+      return false;
+    }
+
+    // 出错时依赖图可能不完整，保留内容目录中待修复的资源与片段。
+    if (state.error !== undefined) {
+      return true;
+    }
+    const logical = join(directory, basename(path));
+
+    // 目录链接的监听事件使用真实路径，Markdown 资源按逻辑路径记录。
+    if (inputs.has(logical) || pageFile(project.content, logical)) {
+      return true;
+    }
+
+    if (event !== 'rename') {
+      return false;
+    }
+    const stat = lstatSync(path, { throwIfNoEntry: false });
+
+    // 已删除的目录链接只能从上次扫描保留的逻辑路径识别。
+    return stat
+      ? stat.isDirectory() || stat.isSymbolicLink()
+      : directories.values().some(directory => directory === logical);
+  }
+
+  /** 等待缺失的路径出现，重建时再按实际类型注册监听。 */
+  function watchMissing(path: string) {
+    if (state.closed || watchers.has(path)) {
+      return;
+    }
+    let missing = path;
+
+    while (!existsSync(dirname(missing))) {
+      missing = dirname(missing);
+    }
+    const name = basename(missing);
+    const watcher = watch(dirname(missing), (_, changed) => {
+      if (!changed || changed === name || changed.startsWith(name + '.')) {
+        watcher.close();
+        watchers.delete(path);
+        update('build');
+      }
+    });
+
+    watchers.set(path, watcher.on('error', console.error));
+  }
+
+  /** 复用站内的递归监听，单独登记站外模块与解析失败的导入。 */
+  function watchInput(id: string) {
+    const path = modulePath(id);
+
+    if (
+      state.closed ||
+      !isAbsolute(path) ||
+      watchers.has(path) ||
+      path.split(sep).includes('node_modules')
+    ) {
+      return;
+    }
+    inputs.add(path);
+
+    if (isWithin(ROOT, path)) {
+      return;
+    }
+
+    if (!existsSync(path)) {
+      return watchMissing(path);
+    }
+    watchers.set(
+      path,
+      watch(path, () => update('build')).on('error', console.error),
+    );
   }
 
   /**
    * 按当前来源同步最小监听范围，关闭已移除或被父目录覆盖的监听。
    */
-  function syncWatchers() {
+  function syncWatchers(files?: Set<string>) {
     if (state.closed) {
       return;
     }
     const candidates = [
-      root,
+      ROOT,
       ...(sources?.directories.keys() ?? []),
       ...(sources?.staticDirectories.values() ?? []),
     ];
@@ -421,6 +532,7 @@ async function startServer(directory: string, options: DevOptions) {
     if (sources && !sources.themeRoot.split(sep).includes('node_modules')) {
       candidates.push(sources.themeRoot);
     }
+
     const roots: string[] = [];
 
     for (const path of candidates.sort()) {
@@ -436,45 +548,73 @@ async function startServer(directory: string, options: DevOptions) {
 
       watchers.set(
         path,
-        watch(path, { recursive: true }, (_event, filename) => {
-          if (filename) {
-            const changed = resolve(path, filename);
-            const parts = relative(path, changed).split(sep);
-            const project = sources?.project;
-            const content = isContentSource(changed);
-            const isStatic = sources?.staticDirectories.values().some(dir => isWithin(dir, changed));
-            if (isStatic && sources && state.build && !content && !state.pending) {
-              collectStaticFiles(sources.staticDirectories, state.build).then(files => {
-                if (state.build) state.build.staticFiles = files;
-                return write(reloadEntry, reloadSource(true));
-              }).catch(reportError);
-              return;
+        watch(path, { recursive: true }, (event, filename) => {
+          if (!filename) {
+            return update('build', 'reload');
+          }
+          const changed = resolve(path, filename);
+          const project = sources?.project;
+
+          if (
+            project &&
+            (isWithin(project.workDir, changed) ||
+              isWithin(project.outdir, changed))
+          ) {
+            return;
+          }
+
+          const build = state.build;
+          const input = inputs.has(changed) || isContentChange(changed, event);
+
+          for (const [prefix, directory] of sources?.staticDirectories ?? []) {
+            if (!isWithin(directory, changed)) {
+              continue;
             }
 
-            /*
-             * 生成文件与输出目录按最新解析的真实范围排除，不依赖目录名形态，
-             * 构建失败时 state.build 仍是上一次成功构建，不能覆盖本轮解析结果。
-             */
-            if (
-              (project !== undefined &&
-                (isWithin(project.workDir, changed) ||
-                  isWithin(project.outdir, changed))) ||
-              parts.includes('node_modules') ||
-              (parts.some(part => part.startsWith('.')) && !content) ||
-              (changed.endsWith('.css') &&
-                !isStatic &&
-                !content)
-            ) {
-              return;
+            // 同时作为源码使用的文件仍要更新编译产物。
+            if (changed === directory || input) {
+              return update('build', 'reload');
             }
+            const target = prefix + relative(directory, changed);
+
+            // 已登记的同一文件由 Bun.file 按请求读取，内容变化无需重扫。
+            if (
+              !state.pending &&
+              build?.staticFiles.get(target) === changed &&
+              (event === 'change' || isRegularFile(changed))
+            ) {
+              return update('reload');
+            }
+            return update('static', 'reload');
           }
-          rebuild();
+
+          if (
+            (input || isWithin(PUBLIC, changed)) &&
+            !relative(path, changed).split(sep).includes('node_modules')
+          ) {
+            update('build');
+          }
         }).on('error', console.error),
       );
     }
 
+    // 编译前只补目录监听，成功后才用本轮依赖替换旧的监听范围。
+    if (!files) {
+      return;
+    }
+    inputs = files;
+
+    const paths = new Set(roots);
+
+    for (const path of inputs) {
+      if (!roots.some(root => isWithin(root, path))) {
+        watchInput(path);
+        paths.add(path);
+      }
+    }
+
     for (const [path, watcher] of watchers) {
-      if (!roots.includes(path)) {
+      if (!paths.has(path)) {
         watchers.delete(path);
         watcher.close();
       }
@@ -628,71 +768,110 @@ async function startServer(directory: string, options: DevOptions) {
     );
   }
 
-  /**
-   * 合并连续的文件变化，串行重建站点。
-   *
-   * @returns 当前重建完成后 resolve。
-   */
+  /** 重新编译站点，刷新 Bun 已加载的内容和资源模块。 */
   async function rebuild() {
-    state.dirty = true;
+    const previous = state.build;
+    const previousDirectories = sources?.staticDirectories;
+    const next = await createBuild(directory, {
+      development: true,
+      previous,
+      onSources(next) {
+        sources = next;
+        syncWatchers();
+      },
+    });
 
-    const running = (state.pending ??= (async () => {
-      while (state.dirty && !state.closed) {
-        state.dirty = false;
-
-        try {
-          const previous = state.build;
-          const next = await createBuild(directory, {
-            development: true,
-            previous,
-            onSources(next) {
-              sources = next;
-              syncWatchers();
-            },
-          });
-
-          state.build = next;
-          state.error = undefined;
-          failures.clear();
-
-          /*
-           * 每轮重建都按最新编译结果刷新桥接：配置变化、引用资源变化与源文件变化
-           * 都在内容编译结果里体现，writeIfChanged 保证内容不变时不产生写入。
-           */
-          for (const source of contentSources) {
-            if (!(await file(source).exists())) {
-              contentSources.delete(source);
-
-              await rm(contentBridgePath(next.project.workDir, source), {
-                force: true,
-              });
-              continue;
-            }
-
-            try {
-              await contentBridgeFile(source);
-            } catch (error) {
-              // 主动刷新失败时保留上次可用的桥接，错误由服务端构建与打包器在引用时报告。
-              console.error(error);
-            }
-          }
-        } catch (error) {
-          reportError(error);
-        }
+    if (previous) {
+      if (
+        state.error !== undefined ||
+        !deepEquals(previous.project.head, next.project.head) ||
+        !deepEquals(previous.redirects, next.redirects) ||
+        !deepEquals(previousDirectories, sources?.staticDirectories)
+      ) {
+        updates.add('reload');
       }
-    })().finally(() => {
-      state.pending = undefined;
-    }));
 
-    return running;
+    }
+    state.build = next;
+    state.error = undefined;
+    failures.clear();
+    /*
+     * 每轮重建都按最新编译结果刷新桥接：配置变化、引用资源变化与源文件变化
+     * 都在内容编译结果里体现，writeIfChanged 保证内容不变时不产生写入。
+     */
+    for (const source of contentSources) {
+      if (!(await file(source).exists())) {
+        contentSources.delete(source);
+
+        await rm(contentBridgePath(next.project.workDir, source), {
+          force: true,
+        });
+        continue;
+      }
+
+      try {
+        await contentBridgeFile(source);
+      } catch (error) {
+        // 主动刷新失败时保留上次可用的桥接，错误由服务端构建与打包器在引用时报告。
+        console.error(error);
+      }
+    }
+    syncWatchers(next.inputs);
   }
 
-  const entryDir = join(root, '.phyllo', 'dev');
+  /** 整站重建包含静态扫描，待文件清单就绪后再通知浏览器。 */
+  async function flushUpdates() {
+    // 同一次保存可能同时报告目录和子文件变化。
+    await setImmediate();
 
-  const reloadEntry = join(entryDir, 'reload.ts');
-  await writeIfChanged(reloadEntry, reloadSource(false));
+    while (updates.size && !state.closed) {
+      const build = state.build;
+
+      try {
+        if (
+          updates.delete('build') ||
+          !build ||
+          !sources ||
+          state.error !== undefined
+        ) {
+          updates.delete('static');
+          await rebuild();
+        } else if (updates.delete('static')) {
+          build.staticFiles = await collectStaticFiles(
+            sources.staticDirectories,
+            build,
+          );
+        }
+
+        // 构建期间又收到文件变化时，等最后一轮完成再通知浏览器。
+        if (updates.has('build') || updates.has('static')) {
+          continue;
+        }
+        const reload = updates.delete('reload');
+
+
+        if (build) {
+          await write(reloadEntry, reloadSource(reload));
+        }
+      } catch (error) {
+        updates.delete('reload');
+        reportError(error);
+      }
+    }
+  }
+
+  function update(...changes: Update[]) {
+    for (const change of changes) {
+      updates.add(change);
+    }
+    return (state.pending ??= flushUpdates().finally(() => {
+      state.pending = undefined;
+    }));
+  }
+
   await writeIfChanged(join(entryDir, 'client.ts'), CLIENT_STUB);
   await writeIfChanged(join(entryDir, 'index.html'), ENTRY_SOURCE);
+  await writeIfChanged(reloadEntry, reloadSource(false));
 
   const entry = (await import(join(entryDir, 'index.html')))
     .default as HTMLBundle;
@@ -733,8 +912,18 @@ async function startServer(directory: string, options: DevOptions) {
   process.once('SIGTERM', stop);
   process.once('disconnect', stop);
 
+  // 仅在开发子进程注册一次。解析失败的模块不会进入缓存，读取前就要监听。
+  plugin({
+    name: 'phyllo-watch',
+    setup(builder) {
+      // require 可能在配置图内触发，监听应随开发服务存活。
+      const watchModule = AsyncLocalStorage.bind(watchInput);
+
+      builder.onLoad({ filter: /.*/ }, ({ path }) => watchModule(path));
+    },
+  });
   syncWatchers();
-  await rebuild();
+  await update('build');
   process.send?.(server.url.href);
 }
 

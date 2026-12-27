@@ -61,6 +61,7 @@ export interface CompiledContent {
   code: string;
   /** 引用到的静态资源，键为输出路径。 */
   assets: Map<string, Blob>;
+  dependencies: Map<string, string>;
   /** 本地搜索索引文档。 */
   search: SearchDocument[];
 }
@@ -354,6 +355,7 @@ export async function compileContent(
     page,
     code: String(result),
     assets,
+    dependencies,
     search,
   };
 }

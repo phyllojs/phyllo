@@ -47,6 +47,7 @@ export interface BuildResult {
  * 一次站点构建的内存结果，构建与开发服务器共用。
  */
 export interface SiteBuild {
+  inputs: Set<string>;
   /** 解析后的站点工程信息。 */
   project: Project;
   /** 待写入或由开发服务器提供的文件。 */
@@ -306,7 +307,20 @@ export async function createBuild(
       ),
     );
   }
-  const loader = { project, compile, files, directories };
+  const resourceInputs = new Set<string>();
+  const loader = {
+    project,
+    files,
+    directories,
+    async compile(filename: string) {
+      const result = await compile(filename);
+
+      for (const path of result.dependencies.keys()) {
+        resourceInputs.add(path);
+      }
+      return result;
+    },
+  };
   const assetDir = '_phyllo/';
   const buildOptions = {
     publicPath: `/${assetDir}`,
@@ -345,6 +359,7 @@ export async function createBuild(
   );
 
   const inputs = new Set([
+    ...resourceInputs,
     ...configInputs(graph),
     ...serverBundle.inputs,
     ...browserBundle.inputs,
@@ -394,6 +409,7 @@ export async function createBuild(
 
   return {
     ...table,
+    inputs,
     project,
     files,
     staticFiles,

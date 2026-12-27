@@ -103,21 +103,6 @@ async function buildCount() {
   return (await file(builds).text()).length;
 }
 
-/** 等待下一次重建开始，后续请求会等待构建完成。 */
-async function waitForBuild(previous: number) {
-  const signal = AbortSignal.timeout(20_000);
-
-  for (;;) {
-    if ((await buildCount()) !== previous) {
-      return;
-    }
-
-    if (signal.aborted) {
-      throw new Error('开发服务未在时限内开始重建。');
-    }
-    await Bun.sleep(50);
-  }
-}
 
 /**
  * 读取页面中的媒体 CSS 地址，按链接顺序返回。
@@ -490,8 +475,10 @@ try {
     const previous = await buildCount();
 
     await writeFragment(fragmentPath, '<unclosed');
-    await waitForBuild(previous);
-    await waitFor(third, '/deprecated', 200, 'NO_IMPORT');
+    await Bun.sleep(500);
+    if ((await buildCount()) !== previous) {
+      throw new Error('移除导入的片段不应触发重建。');
+    }
     await waitFor(third, '/deprecated', 200, 'NO_IMPORT');
 
     await writeFile(
