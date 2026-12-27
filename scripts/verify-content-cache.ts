@@ -271,6 +271,18 @@ for (const [name, build] of [
   );
 }
 
+// 编译失败的正文不保留旧索引，生产构建仍然报错。
+await write(old, '[Install](./install.md)');
+
+const broken = await createBuild(site, {
+  development: true,
+  previous: reusedBuild,
+});
+
+await rejects(broken.render('/old', resources), /Cannot find page/);
+deepEqual(await searchUrls(broken), ['/draft', '/']);
+await rejects(createBuild(site), /Cannot find page/);
+
 // 只改正文，页面信息不变，开发入口仍需通知浏览器刷新搜索索引。
 await write(
   old,

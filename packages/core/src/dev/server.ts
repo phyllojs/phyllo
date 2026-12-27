@@ -17,6 +17,7 @@ import {
   type BunPlugin,
   deepEquals,
   hash,
+  escapeHTML,
   file,
   type HTMLBundle,
   plugin,
@@ -42,7 +43,6 @@ import { resolveSiteRuntime } from '../build/plugin';
 import { MissingDirectoryError } from '../config/project';
 import { pageFile } from '../content';
 import {
-  ContentCompileError,
   logicalContentFile,
 } from '../content';
 import { loadContent } from '../content/compile';
@@ -236,7 +236,7 @@ const ENTRY_SOURCE = [
   '    <script type="module" src="client.ts"></script>',
   '    <script type="module" src="reload.ts"></script>',
   '  </head>',
-  '  <body></body>',
+  '  <body><pre data-phyllo-error>__ERROR__</pre></body>',
   '</html>',
   '',
 ].join('\n');
@@ -258,30 +258,16 @@ const CLIENT_STUB = [
   '',
 ].join('\n');
 
-/**
- * 开发服务器的请求状态，由最近一次构建结果和错误组成。
- */
-export interface DevRequestState {
-  /** 最新一次重建的全局错误，存在时所有请求都失败。 */
-  error?: unknown;
-  /** 按页面地址隔离的内容错误。 */
-  failures: ReadonlyMap<string, unknown>;
-  /** 重定向来源到最终目标地址的映射。 */
-  redirects: ReadonlyMap<string, string>;
-  /** 别名到规范地址的映射。 */
-  aliases: ReadonlyMap<string, string>;
-  /** 页面地址到输出文件名的映射。 */
-  routes: ReadonlyMap<string, string>;
-  /** 待提供的文件。 */
-  files: ReadonlyMap<string, Blob | string>;
-  staticFiles: ReadonlyMap<string, string>;
-}
+/** 请求分发所需的构建结果。 */
+type DevRequestState = Pick<
+  SiteBuild,
+  'routes' | 'aliases' | 'redirects' | 'staticFiles' | 'files'
+>;
 
 /**
  * 请求路径对应的处理目标。
  */
-export type DevRequestTarget =
-  | { type: 'error'; error: unknown }
+type DevRequestTarget =
   | { type: 'redirect'; destination: string; status: 302 | 308 }
   | { type: 'page'; url: string }
   | { type: 'file'; content: Blob }
@@ -289,28 +275,20 @@ export type DevRequestTarget =
   | { type: 'missing' };
 
 /**
- * 按全局错误、按 URL 失败、重定向、别名、页面、静态文件的优先级解析请求路径。
+ * 按重定向、别名、页面、静态文件的优先级解析请求路径。
  *
  * @remarks
  * pathname 使用网络形式，保留百分号编码，与路由表的键一致；
  * 输出文件按解码后的路径存放，只在查找 files 时解码。
  *
  * @param pathname - 请求路径。
- * @param state - 当前构建状态。
+ * @param state - 当前构建结果。
  * @returns 请求对应的处理目标。
  */
 export function resolveRequest(
   pathname: string,
   state: DevRequestState,
 ): DevRequestTarget {
-  if (state.error !== undefined) {
-    return { type: 'error', error: state.error };
-  }
-  const failure = state.failures.get(pathname);
-
-  if (failure !== undefined) {
-    return { type: 'error', error: failure };
-  }
   const destination = state.redirects.get(pathname);
 
   if (destination !== undefined) {
@@ -360,11 +338,9 @@ function decodePath(pathname: string): string | undefined {
 /**
  * 启动开发服务器：重建站点、监听文件并以请求路径分发响应。
  *
- * @param directory - 站点根目录。
  * @param options - 开发服务器选项。
  */
 async function startServer(directory: string, options: DevOptions) {
-  const failures = new Map<string, unknown>();
   const watchers = new Map<string, ReturnType<typeof watch>>();
   const entryDir = join(ROOT, '.phyllo', 'dev');
   const reloadEntry = join(entryDir, 'reload.ts');
@@ -390,13 +366,6 @@ async function startServer(directory: string, options: DevOptions) {
     console.error(error);
     state.error = error;
 
-    failures.clear();
-
-    if (error instanceof ContentCompileError) {
-      for (const failure of error.failures) {
-        failures.set(failure.url, failure.error);
-      }
-    }
     if (error instanceof MissingDirectoryError) {
       watchMissing(error.path);
     }
@@ -653,7 +622,7 @@ async function startServer(directory: string, options: DevOptions) {
       current: undefined as HeadTag | undefined,
     };
 
-    await new HTMLRewriter()
+    const shell = await new HTMLRewriter()
       .on('head > script, head > link, head > style', {
         element(element) {
           const attrs: HeadTag['attrs'] = {};
@@ -680,19 +649,27 @@ async function startServer(directory: string, options: DevOptions) {
       .transform(response)
       .text();
 
-    return new Response(
-      await build.render(url, {
+    const headers = {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-store',
+    };
+
+    try {
+      const html = await build.render(url, {
         styles: [],
         scripts: [],
         head: [...build.project.head, ...head.tags],
-      }),
-      {
-        headers: {
-          'Content-Type': 'text/html; charset=utf-8',
-          'Cache-Control': 'no-store',
-        },
-      },
-    );
+      });
+
+      return new Response(html, { headers });
+    } catch (error) {
+      console.error(error);
+
+      // 保留 Bun 入口，修复后错误页也能收到热更新。
+      const html = shell.replace('__ERROR__', () => escapeHTML(String(error)));
+
+      return new Response(html, { headers, status: 500 });
+    }
   }
 
   /**
@@ -712,24 +689,15 @@ async function startServer(directory: string, options: DevOptions) {
 
     const build = state.build;
 
+    if (state.error !== undefined) {
+      throw state.error;
+    }
+
     if (!build) {
-      throw state.error ?? new Error('The development server is not ready.');
+      throw new Error('The development server is not ready.');
     }
     const url = new URL(request.url);
-    // failures 为空表示最新一次重建是全局错误，没有可以隔离的 URL。
-    const target = resolveRequest(url.pathname, {
-      error: failures.size === 0 ? state.error : undefined,
-      failures,
-      redirects: build.redirects,
-      aliases: build.aliases,
-      staticFiles: build.staticFiles,
-      routes: build.routes,
-      files: build.files,
-    });
-
-    if (target.type === 'error') {
-      throw target.error;
-    }
+    const target = resolveRequest(url.pathname, build);
 
     if (target.type === 'redirect') {
       return Response.redirect(target.destination + url.search, target.status);
@@ -780,7 +748,6 @@ async function startServer(directory: string, options: DevOptions) {
     }
     state.build = next;
     state.error = undefined;
-    failures.clear();
     /*
      * 每轮重建都按最新编译结果刷新桥接：配置变化、引用资源变化与源文件变化
      * 都在内容编译结果里体现，writeIfChanged 保证内容不变时不产生写入。

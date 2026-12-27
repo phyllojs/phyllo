@@ -60,6 +60,8 @@ export interface CompiledContent {
   assets: Map<string, { target: string; content: Blob }>;
   /** 本地搜索索引文档。 */
   search: SearchDocument[];
+  /** 开发时延迟到正文模块加载时抛出的编译错误。 */
+  error?: Error;
 }
 
 /**
@@ -144,7 +146,11 @@ export function createCompiler(
       files: dev.files,
     });
 
-    dev.cache.set(filename, { source, links, result });
+    if (result.error) {
+      console.error(result.error.message);
+    } else {
+      dev.cache.set(filename, { source, links, result });
+    }
     return result;
   }
   return (filename: string) => results.getOrInsertComputed(filename, load);
@@ -375,7 +381,20 @@ export async function compileContent(
         () => analyzeHtml,
       ],
     },
-  );
+  ).catch((cause: unknown) => {
+    const detail =
+      cause instanceof Error && cause.name === 'Error'
+        ? cause.message
+        : String(cause);
+    const error = new Error(`Failed to compile ${filePath}: ${detail}`, {
+      cause,
+    });
+
+    if (!dev) {
+      throw error;
+    }
+    return error;
+  });
 
   const { frontmatter, heading, hasContent, sections } = analysis;
   const name = basename(filePath, extname(filePath));
@@ -391,6 +410,20 @@ export async function compileContent(
     hasContent,
   };
 
+  if (result instanceof Error) {
+    // 保留导航所需的页面信息，只有实际加载该模块的页面才会报错。
+    return {
+      page,
+      error: result,
+      code: [
+        `throw new Error(${JSON.stringify(result.message)});`,
+        'export default null;',
+        format === 'mdx' ? 'export const frontmatter = {};' : '',
+      ].join('\n'),
+      assets: new Map(),
+      search: [],
+    };
+  }
   const separator = filePath.lastIndexOf('/');
   const directory = separator < 0 ? '' : filePath.slice(0, separator);
   const search =

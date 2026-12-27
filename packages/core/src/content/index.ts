@@ -5,7 +5,7 @@ import { hash } from 'bun';
 import type { ContentPage, SearchDocument } from 'phyllo';
 
 import type { Project } from '../config/project';
-import type { CompiledContent, ContentCache, createCompiler } from './compile';
+import type { ContentCache, createCompiler } from './compile';
 import type { ContentPaths } from './paths';
 
 /**
@@ -18,44 +18,6 @@ export interface ContentIndex {
   entries: string[];
   /** 启用本地搜索时生成的索引地址。 */
   searchUrl?: string;
-}
-
-/**
- * 单个内容文件编译失败的信息。
- */
-export interface ContentFailure {
-  /** 相对于内容目录的文件路径。 */
-  file: string;
-  /** 文件对应的页面地址。 */
-  url: string;
-  /** 原始错误。 */
-  error: unknown;
-}
-
-/**
- * 内容文件编译失败的聚合错误，保留每个文件的错误信息。
- */
-export class ContentCompileError extends AggregateError {
-  /** 按文件记录的失败信息。 */
-  public readonly failures: readonly ContentFailure[];
-
-  /**
-   * @param failures - 按文件记录的失败信息。
-   */
-  constructor(failures: readonly ContentFailure[]) {
-    const [first] = failures;
-
-    if (!first) {
-      throw new Error('ContentCompileError requires at least one failure.');
-    }
-    super(
-      failures.map(failure => failure.error),
-      `Failed to compile ${first.file}: ${
-        first.error instanceof Error ? first.error.message : String(first.error)
-      }`,
-    );
-    this.failures = failures;
-  }
 }
 
 /** 扫描与监听共用页面收录规则，隐藏的文件和目录只供导入。 */
@@ -183,36 +145,20 @@ export interface ContentLoader {
  * @throws 静态构建中存在编译失败的文章时抛出错误。
  */
 export async function indexContent(
-  paths: ContentPaths,
+  { byFile }: ContentPaths,
   { project, compile, files }: ContentLoader,
 ): Promise<ContentIndex> {
-  const failures: ContentFailure[] = [];
-  const compiled: Array<{ file: string; result: CompiledContent }> = [];
-
-  for (const [file, url] of paths.byFile) {
-    try {
-      compiled.push({
-        file,
-        // 按内容目录下的逻辑路径编译，符号链接目录的路由与产物路径保持在 content 内。
-        result: await compile(join(project.content, file)),
-      });
-    } catch (error) {
-      failures.push({ file, url, error });
-    }
-  }
-
-  if (failures.length) {
-    throw new ContentCompileError(failures);
-  }
   const pages: ContentPage[] = [];
   const entries: string[] = [];
   const search: SearchDocument[] = [];
 
-  for (const { file, result } of compiled) {
+  for (const [file, url] of byFile) {
+    const result = await compile(join(project.content, file));
+
     pages.push(result.page);
 
     // 重定向源页保留元数据，正文只在被显式导入时打包。
-    if (!Object.hasOwn(project.config.redirects, result.page.url)) {
+    if (!Object.hasOwn(project.config.redirects, url)) {
       entries.push(file);
       search.push(...result.search);
     }
