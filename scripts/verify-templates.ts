@@ -1,0 +1,134 @@
+import { equal, match, notEqual, ok } from 'node:assert/strict';
+import { appendFile, mkdtempDisposable } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+
+import { $, file, Glob, semver, write } from 'bun';
+
+// CLI、站点和主题分别安装，避免从上级目录解析到其他工程的依赖。
+await using temp = await mkdtempDisposable(join(tmpdir(), 'phyllo-templates-'));
+const cli = join(temp.path, 'cli');
+const site = join(temp.path, 'site');
+const theme = join(temp.path, 'example');
+const repo = join(import.meta.dir, '..');
+const overrides: Record<string, string> = {};
+const versions = new Map<string, string>();
+
+for await (const path of new Glob('{packages,themes}/*/package.json').scan({
+  cwd: repo,
+  absolute: true,
+})) {
+  const { name, version } = await file(path).json();
+  const archive =
+    await $`bun pm pack --ignore-scripts --quiet --destination ${temp.path}`
+      .cwd(dirname(path))
+      .text();
+
+  versions.set(name, version);
+  overrides[name] = `file:${archive.trim()}`;
+}
+
+// overrides 会绕过版本解析，Bun 又会把 latest 等标签当作通配范围。
+function checkRange(name: string, range: string) {
+  const version = versions.get(name);
+
+  ok(
+    version &&
+      /^\^\d+\.\d+\.\d+$/.test(range) &&
+      semver.satisfies(version, range),
+    `${name} 的模板版本范围 ${range} 不匹配 ${version}`,
+  );
+}
+
+await write(
+  join(cli, 'package.json'),
+  JSON.stringify({
+    dependencies: { '@phyllo/cli': overrides['@phyllo/cli'] },
+    overrides: { 'create-phyllo': overrides['create-phyllo'] },
+  }),
+);
+
+await $`bun install`.cwd(cli);
+await $`bun run phyllo init ${site} --theme phyllo-theme-docs`.cwd(cli);
+await $`bun run phyllo theme ${theme}`.cwd(cli);
+
+const siteFile = file(join(site, 'package.json'));
+const themeFile = file(join(theme, 'package.json'));
+const sitePackage = await siteFile.json();
+const themePackage = await themeFile.json();
+
+checkRange('phyllo', sitePackage.dependencies.phyllo);
+checkRange('phyllo-theme-docs', sitePackage.dependencies['phyllo-theme-docs']);
+checkRange('@phyllo/cli', sitePackage.devDependencies['@phyllo/cli']);
+checkRange('@phyllo/core', sitePackage.devDependencies['@phyllo/core']);
+checkRange('phyllo', themePackage.peerDependencies.phyllo);
+equal(themePackage.name, 'phyllo-theme-example');
+
+await siteFile.write(JSON.stringify({ ...sitePackage, overrides }));
+await themeFile.write(JSON.stringify({ ...themePackage, overrides }));
+
+await $`bun install`.cwd(theme);
+await $`bun run typecheck --skipLibCheck false`.cwd(theme);
+await $`bun install`.cwd(site);
+
+// 站点同时使用首页的 frontmatter 和 sync 生成的文章地址类型。
+await write(
+  join(site, 'content/check.ts'),
+  [
+    "import type { ContentPages } from 'phyllo';",
+    "import { frontmatter } from './index.mdx';",
+    '',
+    'export const nav = frontmatter.nav;',
+    "export const url: keyof ContentPages = '/getting-started';",
+  ].join('\n'),
+);
+
+await $`bun run sync`.cwd(site);
+await $`bun run typecheck --skipLibCheck false`.cwd(site);
+await $`bun run build`.cwd(site);
+
+const home = await file(join(site, 'dist/index.html')).text();
+const links = new Set<string>();
+
+new HTMLRewriter()
+  .on('main a[href]', {
+    element(link) {
+      links.add(link.getAttribute('href')!);
+    },
+  })
+  .transform(home);
+
+ok(links.has('/getting-started'), '首页缺少示例文章入口');
+ok(await file(join(site, 'dist/getting-started.html')).exists());
+
+// 从站点外运行时，配置里的相对路径仍以站点根目录为准。
+await appendFile(
+  join(site, 'phyllo.config.ts'),
+  "\nawait Bun.file('./content/index.mdx').text();\n",
+);
+
+await $`bun run phyllo sync ../site`.cwd(cli);
+await $`bun run phyllo build ../site`.cwd(cli);
+
+// 历史 npm 包名可以包含单引号，第三方主题不使用文档主题的导航。
+const legacy = join(temp.path, 'legacy');
+const name = "phyllo-theme-example's";
+
+await $`bun run phyllo init ${legacy} --theme ${name}`.cwd(cli);
+
+const { default: config } = await import(join(legacy, 'phyllo.config.ts'));
+const manifest = await file(join(legacy, 'package.json')).json();
+
+equal(config.theme, name);
+equal(manifest.dependencies[name], 'latest');
+equal(await file(join(legacy, 'content/index.mdx')).text(), '');
+
+// 已安装依赖的站点不能替另一个站点提供核心包。
+const result = await $`bun run phyllo sync ${legacy}`
+  .cwd(site)
+  .nothrow()
+  .quiet();
+
+notEqual(result.exitCode, 0);
+match(result.stderr.toString(), /Cannot find @phyllo\/core/);
+console.log('站点与主题模板验证通过。');

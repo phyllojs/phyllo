@@ -50,14 +50,11 @@ jobs:
       - name: Verify symlink content
         run: bun scripts/verify-symlinks.ts
 
-      - name: Verify theme template
-        run: bun scripts/verify-theme-template.ts
-
       - name: Verify frontmatter
         run: bun scripts/verify-frontmatter.ts
 
-      - name: Verify site template
-        run: bun scripts/verify-site-template.ts
+      - name: Verify site and theme templates
+        run: bun scripts/verify-templates.ts
 
       - name: Verify page binding
         run: bun scripts/verify-page-binding.ts
