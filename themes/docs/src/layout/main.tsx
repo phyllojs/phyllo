@@ -7,12 +7,12 @@ import { useDocs } from '../hooks/use-docs';
 /**
  * 正文区域：按布局输出文档正文、面包屑与上下篇导航。
  */
-export function Main({ children }: { children?: ReactNode }) {
+export function Main({ id, children }: { id: string; children?: ReactNode }) {
   const { layout, page, home, previous, next, breadcrumbs, text } = useDocs();
 
   return (
     <main
-      id="main"
+      id={id}
       className={`docs-main${layout === 'home' ? ' docs-home' : ''}${layout === 'home' && page.hasContent ? ' home-content doc-content' : ''}`}
     >
       {layout === 'page' ? (

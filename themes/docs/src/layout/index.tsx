@@ -1,5 +1,5 @@
 import { usePage, usePages, useSite } from 'phyllo';
-import type { ReactNode } from 'react';
+import { type ReactNode, useId } from 'react';
 
 import { resolveDocs } from '../hooks/docs-data';
 import { DocsContext } from '../hooks/use-docs';
@@ -29,6 +29,7 @@ export default function Layout({ children }: LayoutProps) {
     pages: usePages(),
   });
   const { page, frontmatter, layout, lang, sections, text } = docs;
+  const mainId = useId();
   const hasSidebar = layout === 'doc' && sections.length > 0;
 
   if (page.url === '/' && frontmatter.locales !== undefined) {
@@ -45,7 +46,7 @@ export default function Layout({ children }: LayoutProps) {
             children
           ) : (
             <>
-              <a className="skip-link" href="#main">
+              <a className="skip-link" href={`#${mainId}`}>
                 {text.skip}
               </a>
               <Header />
@@ -53,7 +54,7 @@ export default function Layout({ children }: LayoutProps) {
                 className={`docs-shell is-${layout}${hasSidebar ? ' has-sidebar' : ''}`}
               >
                 {hasSidebar && <Sidebar />}
-                <Main>{children}</Main>
+                <Main id={mainId}>{children}</Main>
                 {layout !== 'home' && <Outline content={children} />}
               </div>
             </>
