@@ -1,5 +1,5 @@
 import { useFrontmatter } from 'phyllo';
-import { type ReactNode, Children } from 'react';
+import { Children, type PropsWithChildren } from 'react';
 
 import { type DocsFrontmatter } from '../../hooks/docs-data';
 import { useDocs } from '../../hooks/use-docs';
@@ -10,7 +10,7 @@ import './style.css';
 /**
  * 首页 Hero 区块，内容来自首页 frontmatter，缺省回退到站点信息。
  */
-export function Hero({ children }: { children?: ReactNode }) {
+export function Hero({ children }: PropsWithChildren) {
   const { site, frontmatter, text, firstPage } = useDocs();
   const hero = frontmatter.hero;
   const title = hero?.title ?? site.title ?? text.docs;

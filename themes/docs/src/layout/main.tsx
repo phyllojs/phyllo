@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { PropsWithChildren } from 'react';
 
 import { Features, Hero } from '../components/home';
 import { Icon } from '../components/icon';
@@ -7,7 +7,7 @@ import { useDocs } from '../hooks/use-docs';
 /**
  * 正文区域：按布局输出文档正文、面包屑与上下篇导航。
  */
-export function Main({ id, children }: { id: string; children?: ReactNode }) {
+export function Main({ id, children }: PropsWithChildren<{ id: string }>) {
   const { layout, page, home, previous, next, breadcrumbs, text } = useDocs();
 
   return (

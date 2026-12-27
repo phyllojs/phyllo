@@ -1,9 +1,8 @@
 import { usePage, usePages, useSite } from 'phyllo';
-import { type ReactNode, useId } from 'react';
+import { type ComponentProps, type PropsWithChildren, useId } from 'react';
 
 import { resolveDocs } from '../hooks/docs-data';
 import { DocsContext } from '../hooks/use-docs';
-
 import { Head } from './head';
 import { Header } from './header';
 import { Main } from './main';
@@ -13,16 +12,9 @@ import { Sidebar } from './sidebar';
 import './style.css';
 
 /**
- * 主题布局属性。
- */
-export interface LayoutProps {
-  children?: ReactNode;
-}
-
-/**
  * 文档主题布局：输出 HTML 文档、头部元信息、导航、搜索与正文。
  */
-export default function Layout({ children }: LayoutProps) {
+export default function Layout({ children }: PropsWithChildren) {
   const docs = resolveDocs({
     site: useSite(),
     page: usePage(),
@@ -60,3 +52,6 @@ export default function Layout({ children }: LayoutProps) {
     </DocsContext>
   );
 }
+
+/** 文档主题的布局属性。 */
+export type LayoutProps = ComponentProps<typeof Layout>;

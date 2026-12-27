@@ -7,7 +7,7 @@ import './style.css';
 /**
  * 提示框类型，决定配色和默认标题。
  */
-export type CalloutType = 'note' | 'tip' | 'info' | 'warning' | 'danger';
+type CalloutType = 'note' | 'tip' | 'info' | 'warning' | 'danger';
 
 /**
  * 文章中的提示框组件，供 MDX 使用。

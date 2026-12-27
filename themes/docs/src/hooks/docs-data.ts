@@ -6,7 +6,7 @@ import type { AlgoliaOptions } from './algolia';
 /**
  * 页面布局：首页、文档、普通页面，或 false 表示不输出布局外壳。
  */
-export type DocsLayout = 'home' | 'doc' | 'page' | false;
+type DocsLayout = 'home' | 'doc' | 'page' | false;
 
 /**
  * 侧边栏分组。
@@ -34,7 +34,7 @@ export type SidebarItem = SidebarGroup | SidebarLink;
 /**
  * 解析后的侧边栏文章。
  */
-export interface SidebarArticle {
+interface SidebarArticle {
   href: string;
   label: string;
   groups: string[];
@@ -43,7 +43,7 @@ export interface SidebarArticle {
 /**
  * 解析后的侧边栏分组。
  */
-export interface ResolvedSidebarGroup {
+interface ResolvedSidebarGroup {
   label: string;
   items: SidebarEntry[];
 }
@@ -138,7 +138,7 @@ export interface DocsFrontmatter
 /**
  * 解析文档主题数据所需的输入。
  */
-export interface DocsInput {
+interface DocsInput {
   /** 站点级信息。 */
   site: SiteData;
   /** 当前页面。 */
