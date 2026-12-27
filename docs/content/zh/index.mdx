@@ -81,7 +81,7 @@ import Section from '../components/Section';
     ```mdx
     import { useEffect, useState } from 'react';
 
-    const getTime = () => new Date().toLocaleTimeString('zh-CN', {
+    export const getTime = () => new Date().toLocaleTimeString('zh-CN', {
       timeZone: 'Asia/Shanghai',
     });
 
@@ -104,12 +104,13 @@ import Section from '../components/Section';
   </Row>
 
   <Row reverse title="主题与样式" href="/zh/themes/customization" label="自定义主题">
-    框架不内置组件，界面和样式全部来自主题，可以完全自定义。主题可以发布到 npm 供安装使用，也可以放在本地目录编写。
+    主题决定页面布局、导航和样式。你可以安装 npm 上的主题，也可以在项目中用 React 编写自己的主题。
 
     ```tsx
     import { HeadResources, usePage, useSite } from 'phyllo';
+    import type { PropsWithChildren } from 'react';
 
-    export default function Layout({ children }) {
+    export default function Layout({ children }: PropsWithChildren) {
       const site = useSite();
       const page = usePage();
 
@@ -137,7 +138,7 @@ import Section from '../components/Section';
       },
       {
         title: 'MDX 写作',
-        text: 'Markdown 文章中可以使用 JSX 组件和表达式，为文章加入交互。',
+        text: '在 MDX 文章中使用 JSX 组件和表达式，为文章添加交互。',
       },
       {
         title: '自定义主题',
@@ -153,7 +154,7 @@ import Section from '../components/Section';
       },
       {
         title: '静态产物',
-        text: '构建输出纯静态文件，可以托管在任意静态服务上。',
+        text: '构建生成静态文件，部署后无需运行 Bun。',
       },
     ]}
   />

@@ -1,8 +1,9 @@
 ---
+description: Write documentation and blogs in Markdown or MDX, preview your site locally, and build static pages with Bun.
 nav:
   - label: Guide
     sidebar:
-      - label: Start
+      - label: First steps
         items:
           - href: /en/guide/introduction
           - href: /en/guide/getting-started
@@ -51,17 +52,17 @@ nav:
         href: /en/about/faq
       - label: Troubleshooting
         href: /en/about/troubleshooting
-      - label: Logo
+      - label: The Phyllo logo
         href: /en/about/logo
 hero:
   title: |
-    Start with words,
-    each line a chapter.
-  description: Phyllo is a static site framework built with Bun, for writing articles in Markdown or MDX.
+    Start with words.
+    Let the story unfold.
+  description: Phyllo is a static site framework for Markdown and MDX. Preview and build your site with Bun.
   actions:
     - label: Get started
       href: /en/guide/getting-started
-    - label: Write a theme
+    - label: Build a theme
       href: /en/themes/development
 ---
 
@@ -74,17 +75,16 @@ import Section from '../components/Section';
 
 <Hero />
 
-<Section title="From content to a site">
+<Section title="From Markdown to a website">
   <Row title="Markdown and JSX" href="/en/guide/writing" label="Writing guide">
-    Articles are saved as `.md` or `.mdx` files, and the extension decides the syntax. `.mdx` supports React's JSX, so you can define components and write expressions. Components render to static HTML at build time.
+    Write Markdown in `.md` files. Switch to `.mdx` to use JavaScript expressions and define React components with JSX. Phyllo renders your components to static HTML at build time.
 
     ```mdx
     import { useEffect, useState } from 'react';
 
-    const getTime = () =>
-      new Date().toLocaleTimeString('zh-CN', {
-        timeZone: 'Asia/Shanghai',
-      });
+    export const getTime = () => new Date().toLocaleTimeString('en', {
+      timeZone: 'Asia/Shanghai',
+    });
 
     export function Clock() {
       const [time, setTime] = useState('Loading…');
@@ -99,18 +99,19 @@ import Section from '../components/Section';
       return <time>{time}</time>;
     }
 
-    Current **Beijing time**: <Clock />
+    It’s <Clock /> in **Beijing**.
     ```
 
   </Row>
 
-  <Row reverse title="Themes and styles" href="/en/themes/customization" label="Customizing themes">
-    The framework ships no built-in components. The interface and all styles come from the theme and can be fully customized. Themes can be published to npm for installation, or written in a local directory.
+  <Row reverse title="Themes and styles" href="/en/themes/customization" label="Customize a theme">
+    Your theme controls the layout, navigation, and styling of your site. Install a theme from npm or build your own React theme in your project.
 
     ```tsx
     import { HeadResources, usePage, useSite } from 'phyllo';
+    import type { PropsWithChildren } from 'react';
 
-    export default function Layout({ children }) {
+    export default function Layout({ children }: PropsWithChildren) {
       const site = useSite();
       const page = usePage();
 
@@ -133,28 +134,28 @@ import Section from '../components/Section';
   <Cards
     items={[
       {
-        title: 'Bun native',
-        text: 'The dev server and the build use Bun directly, with no extra build toolchain.',
+        title: 'Built on Bun',
+        text: 'Bun runs the development server and builds your site. No extra build tools required.',
       },
       {
-        title: 'MDX writing',
-        text: 'Markdown articles gain interactivity with JSX components and expressions.',
+        title: 'Interactive MDX',
+        text: 'Add interactive examples to your articles with JSX components and expressions.',
       },
       {
         title: 'Custom themes',
-        text: 'Themes are built as React components. Use an official theme or write your own.',
+        text: 'Choose an official theme or write your own as a React component.',
       },
       {
         title: 'TypeScript support',
-        text: 'Site configuration and theme APIs are typed for editor completion and checks.',
+        text: 'Type definitions for site settings and theme APIs help your editor suggest completions and flag errors.',
       },
       {
         title: 'Local search',
-        text: 'The build generates a site index, and search runs in the browser with no external service.',
+        text: 'Phyllo builds the search index with your site. Readers can search in the browser without an external service.',
       },
       {
         title: 'Static output',
-        text: 'The build outputs plain static files that can be hosted on any static service.',
+        text: 'Deploy the generated files to any static host. You only need Bun during development and builds.',
       },
     ]}
   />
@@ -162,7 +163,7 @@ import Section from '../components/Section';
 
 <Section title="Get started">
   <div className="site-cta">
-    <p>Start with a single article and build your site.</p>
+    <p>Build your site one article at a time.</p>
     <Button href="/en/guide/introduction" label="Start reading" primary />
   </div>
 </Section>

@@ -1,4 +1,4 @@
-import { type ReactNode, Children, isValidElement } from 'react';
+import { Children, isValidElement, type ReactNode } from 'react';
 
 import Button from './Button';
 
