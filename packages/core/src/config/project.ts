@@ -1,13 +1,11 @@
-import { file } from 'bun';
-import { mkdir, realpath, stat } from 'node:fs/promises';
+import { realpath, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
-import type { HeadTag } from 'phyllo';
+import { file, type ModuleGraph } from 'bun';
 
 import { resolvePath } from '../utils/fs';
-import { importFresh } from '../utils/module';
-import { isWithin } from '../utils/path';
-
+import { isWithin, pathsOverlap } from '../utils/path';
+import type { HeadTag } from 'phyllo';
 import { resolveConfig, resolveHead } from './index';
 
 /** 保留缺失的站点目录路径，开发服务可在目录创建后重试。 */
@@ -34,9 +32,6 @@ export interface Project {
   workDir: string;
   /** 补齐默认值后的站点配置。 */
   config: ReturnType<typeof resolveConfig>;
-  /** 配置文件内容哈希，用于判断能否复用编译缓存。 */
-  configHash: string;
-  /** 配置声明的 head 标签。 */
   head: HeadTag[];
 }
 
@@ -56,15 +51,13 @@ export function assertInputOutsideOutdir(outdir: string, path: string) {
 }
 
 /**
- * 断言打包输入都不在输出目录内。
- *
- * 调用方应在打包完成后、工作目录可能变化前，把元数据输入转换为绝对路径。
+ * 断言构建输入都不在输出目录内。
  *
  * @param outdir - 输出目录的绝对路径。
  * @param inputs - 输入文件的绝对路径集合。
  * @throws 任一输入位于输出目录内时抛出错误。
  */
-export async function assertBundleInputsOutsideOutdir(
+export async function assertInputsOutsideOutdir(
   outdir: string,
   inputs: Iterable<string>,
 ) {
@@ -99,37 +92,34 @@ export async function resolveProjectPaths(directory = '.') {
 /**
  * 读取配置、解析目录并校验工程约束。
  *
+ * @param graph - 本次构建独享的配置模块图。
  * @param directory - 站点根目录，默认为当前目录。
  * @returns 解析后的站点工程信息。
  * @throws 缺少配置文件、目录不合法或内容目录不存在时抛出错误。
  */
-export async function loadProject(directory = '.'): Promise<Project> {
+export async function loadProject(
+  graph: ModuleGraph,
+  directory = '.',
+): Promise<Project> {
   const { root, workDir, configFile } = await resolveProjectPaths(directory);
-
-  await mkdir(workDir, { recursive: true });
-
-  const {
-    exports: { default: value },
-    hash: configHash,
-    inputs,
-  } = await importFresh(configFile);
-
-  const resolved = resolveConfig(value);
-  const content = await resolvePath(resolve(root, resolved.content));
-  const outdir = await resolvePath(resolve(root, resolved.outdir));
+  const { default: value } = await graph.import<{ default: unknown }>(
+    configFile,
+  );
+  const config = resolveConfig(value);
+  const content = await resolvePath(resolve(root, config.content));
+  const outdir = await resolvePath(resolve(root, config.outdir));
 
   if (
     content === root ||
     !isWithin(root, content) ||
-    isWithin(workDir, content) ||
-    isWithin(content, workDir)
+    pathsOverlap(workDir, content)
   ) {
     throw new Error(
       'content must be a directory inside the project, outside .phyllo.',
     );
   }
 
-  if (!(await stat(content).catch(() => undefined))?.isDirectory()) {
+  if (!(await stat(content, { throwIfNoEntry: false }))?.isDirectory()) {
     throw new MissingDirectoryError('Content', content);
   }
   const protectedPaths = await Promise.all(
@@ -141,21 +131,12 @@ export async function loadProject(directory = '.'): Promise<Project> {
   if (
     outdir === root ||
     !isWithin(root, outdir) ||
-    [content, workDir, ...protectedPaths].some(
-      path => isWithin(outdir, path) || isWithin(path, outdir),
+    [content, workDir, ...protectedPaths].some(path =>
+      pathsOverlap(outdir, path),
     )
   ) {
     throw new Error('outdir must be a separate directory inside the project.');
   }
-  await assertBundleInputsOutsideOutdir(outdir, inputs);
 
-  return {
-    root,
-    content,
-    outdir,
-    workDir,
-    config: resolved,
-    configHash,
-    head: resolveHead(resolved.head),
-  };
+  return { root, content, outdir, workDir, config, head: resolveHead(config.head) };
 }

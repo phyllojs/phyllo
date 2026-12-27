@@ -1,9 +1,10 @@
-import { loadProject } from '../config/project';
+import { ModuleGraph } from 'bun';
 
+import { assertInputsOutsideOutdir, loadProject } from '../config/project';
+import { configInputs } from '../utils/module';
+import { scanContent } from './index';
 import { contentPaths } from './paths';
 import { writeTypes } from './types';
-
-import { scanContent } from './index';
 
 /**
  * 只生成内容类型声明，不编译正文。
@@ -12,7 +13,12 @@ import { scanContent } from './index';
  * @returns 写入的文件路径。
  */
 export async function sync(directory = '.'): Promise<string> {
-  const project = await loadProject(directory);
+  using graph = new ModuleGraph();
+  const project = await loadProject(graph, directory);
 
-  return writeTypes(project, contentPaths((await scanContent(project.content)).files));
+  await assertInputsOutsideOutdir(project.outdir, configInputs(graph));
+
+  const { files } = await scanContent(project.content);
+
+  return writeTypes(project, contentPaths(files));
 }

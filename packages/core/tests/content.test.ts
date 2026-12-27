@@ -13,7 +13,6 @@ const project: Project = {
   content: '/site/content',
   outdir: '/site/dist',
   workDir: '/site/.phyllo',
-  configHash: 'test',
   head: [],
   config: {
     theme: 'phyllo-theme-example',

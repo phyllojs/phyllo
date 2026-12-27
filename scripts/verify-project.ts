@@ -14,7 +14,6 @@ export function verifyProject(root: string): Project {
     content: join(root, 'content'),
     outdir: join(root, 'dist'),
     workDir: join(root, '.phyllo'),
-    configHash: 'verify',
     head: [],
     config: {
       theme: 'phyllo-theme-verify',

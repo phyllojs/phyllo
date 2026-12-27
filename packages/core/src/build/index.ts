@@ -1,6 +1,7 @@
 import {
   file,
   Glob,
+  ModuleGraph,
   resolveSync,
   write,
 } from 'bun';
@@ -12,7 +13,7 @@ import { type Resources, searchIndexPath } from 'phyllo';
 
 import {
   type Project,
-  assertBundleInputsOutsideOutdir,
+  assertInputsOutsideOutdir,
   MissingDirectoryError,
   loadProject,
 } from '../config/project';
@@ -30,7 +31,7 @@ import {
   type RouteTable,
 } from '../routing/routes';
 import { type RenderRuntime, renderRedirect } from '../runtime';
-import { bundle, importBundle } from '../utils/module';
+import { bundle, configInputs, importBundle } from '../utils/module';
 import { findPackageRoot, isWithin, pathsOverlap } from '../utils/path';
 
 import { writeEntries } from './entries';
@@ -121,7 +122,7 @@ function configSignature(config: Project['config']): string | undefined {
 }
 
 /**
- * 判断能否复用编译器：工程身份、配置代码与配置值都未变化。
+ * 判断能否复用编译器：工程身份与配置值都未变化。
  *
  * 配置模块代码哈希无法反映运行时读取的外部文件，复用还需要比较本轮解析出的
  * 配置值；插件函数无法可靠比较时重新创建编译器。
@@ -134,8 +135,7 @@ function canReuseCompiler(previous: Project, project: Project) {
   if (
     previous.root !== project.root ||
     previous.content !== project.content ||
-    previous.outdir !== project.outdir ||
-    previous.configHash !== project.configHash
+    previous.outdir !== project.outdir
   ) {
     return false;
   }
@@ -237,7 +237,8 @@ export async function createBuild(
   options: BuildOptions = {},
 ): Promise<SiteBuild> {
   const { development = false, previous } = options;
-  const project = await loadProject(directory);
+  using graph = new ModuleGraph();
+  const project = await loadProject(graph, directory);
   const theme = realpathSync(resolveTheme(project));
   const themeRoot = findPackageRoot(dirname(theme));
 
@@ -348,10 +349,11 @@ export async function createBuild(
   );
 
   const inputs = new Set([
+    ...configInputs(graph),
     ...serverBundle.inputs,
     ...browserBundle.inputs,
   ]);
-  await assertBundleInputsOutsideOutdir(project.outdir, inputs);
+  await assertInputsOutsideOutdir(project.outdir, inputs);
 
   for (const output of serverBundle.outputs) {
     if (output.loader === 'file') {
