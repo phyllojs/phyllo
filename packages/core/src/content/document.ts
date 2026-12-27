@@ -52,7 +52,7 @@ const IGNORED_TAGS = new Set([
 ]);
 
 /** 搜索索引中的页面或章节。 */
-export interface DocumentSection {
+interface DocumentSection {
   /** 页面地址，章节带标题锚点。 */
   url: string;
   /** 章节标题，页面段为空字符串。 */
@@ -136,7 +136,7 @@ function elementId(node: Nodes) {
 function walkText(
   node: Nodes,
   write?: (text: string) => void,
-  heading?: (node: Nodes, tag: string) => boolean,
+  heading?: (node: Nodes, tag: string) => void,
 ) {
   const tag = elementName(node);
 
@@ -144,12 +144,9 @@ function walkText(
     return;
   }
 
-  if (
-    heading &&
-    typeof tag === 'string' &&
-    /^h[1-6]$/.test(tag) &&
-    heading(node, tag)
-  ) {
+  if (heading && typeof tag === 'string' && /^h[1-6]$/.test(tag)) {
+    heading(node, tag);
+
     return;
   }
 
@@ -202,10 +199,15 @@ function normalizeText(text: string) {
  * @param tree - HTML 语法树。
  * @param url - 页面地址。
  * @param search - 是否收集搜索正文。
+ * @param pageTitle - frontmatter 指定的页面名称。
  * @returns 页面标题与搜索段落。
- * @throws 同一文档重复声明 id 时抛出错误。
  */
-export function analyzeDocument(tree: Root, url: string, search: boolean) {
+export function analyzeDocument(
+  tree: Root,
+  url: string,
+  search: boolean,
+  pageTitle?: string,
+) {
   const idCounts = new Map<string, number>();
   const initial = { url, heading: '', text: '' };
   const sections: DocumentSection[] = search ? [initial] : [];
@@ -214,7 +216,7 @@ export function analyzeDocument(tree: Root, url: string, search: boolean) {
   let title = '';
 
   /**
-   * 先登记所有显式 id，自动锚点避开后文声明的 id。
+   * 先预留显式 id，让自动锚点避开后文声明的 id。重复检查在整页渲染后执行。
    *
    * @param node - 当前节点。
    */
@@ -253,13 +255,6 @@ export function analyzeDocument(tree: Root, url: string, search: boolean) {
         }
       : undefined,
     (node, tag) => {
-      let id = elementId(node);
-
-      if (tag !== 'h1' && id !== undefined && typeof id !== 'string') {
-        current = initial;
-
-        return !search;
-      }
       const fragments: string[] = [];
 
       walkText(node, fragment => {
@@ -267,6 +262,8 @@ export function analyzeDocument(tree: Root, url: string, search: boolean) {
       });
 
       const heading = normalizeText(fragments.join(''));
+
+      let id = elementId(node);
 
       if (id === undefined) {
         const base =
@@ -295,18 +292,28 @@ export function analyzeDocument(tree: Root, url: string, search: boolean) {
 
       if (tag === 'h1') {
         title ||= heading;
+      }
 
-        return true;
-      } else if (search && typeof id === 'string' && idCounts.get(id) === 1) {
+      if (!search) {
+        return;
+      }
+
+      // 只有能静态确定唯一地址的章节才单独收录。
+      if (tag !== 'h1' && typeof id === 'string' && idCounts.get(id) === 1) {
         current = {
           url: `${url}#${encodeURIComponent(id)}`,
           heading,
           text: '',
         };
         sections.push(current);
-      }
 
-      return !search || (typeof id === 'string' && idCounts.get(id) === 1);
+        return;
+      }
+      current = initial;
+
+      if (heading !== (pageTitle ?? title)) {
+        current.text += ` ${heading} `;
+      }
     },
   );
 

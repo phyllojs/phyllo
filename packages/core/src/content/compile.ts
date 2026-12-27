@@ -327,7 +327,7 @@ export async function compileContent(
   function analyzeHtml(tree: HastRoot) {
     Object.assign(
       analysis,
-      analyzeDocument(tree, url, config.search),
+      analyzeDocument(tree, url, config.search, analysis.frontmatter.title),
     );
   }
 
@@ -411,11 +411,12 @@ export async function compileContent(
           ...section,
           title,
           directory,
-          text: section.heading
-            ? section.text
-            : [frontmatter.description, section.text]
-                .filter(Boolean)
-                .join(' '),
+          text:
+            section.url === url
+              ? [frontmatter.description, section.text]
+                  .filter(Boolean)
+                  .join(' ')
+              : section.text,
         }))
       : [];
 

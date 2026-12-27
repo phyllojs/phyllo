@@ -152,14 +152,29 @@ test('导入说明符保持源码写法', async () => {
   expect(result.code).not.toContain('/site/content/Widget.tsx');
 });
 
-test('frontmatter 描述', async () => {
-  const result = await compileContent(
+test.each(['md', 'mdx'])('frontmatter 与搜索摘要（%s）', async format => {
+  const { page, search } = await compileContent(
     project,
-    '/site/content/example.mdx',
-    ['---', 'description: Desc', '---', '# Title'].join('\n'),
+    `/site/content/example.${format}`,
+    [
+      '---',
+      'title: Welcome',
+      'description: Hello',
+      '---',
+      '',
+      '# Guide',
+      '',
+      'World',
+    ].join('\n'),
   );
+  const [summary] = search;
 
-  expect(result.page.description).toBe('Desc');
+  expect(page).toMatchObject({ title: 'Welcome', description: 'Hello' });
+
+  expect(summary).toMatchObject({
+    title: 'Welcome',
+    text: 'Hello Guide World',
+  });
 });
 
 test('自动锚点避开显式锚点', async () => {
@@ -253,7 +268,9 @@ test('搜索分节', async () => {
   const result = await compileContent(
     project,
     '/site/content/example.mdx',
-    ['# Title', '', 'intro', '', '## Section', '', 'body'].join('\n'),
+    ['# Title', 'intro', '## Section', 'body', '# Appendix', 'notes'].join(
+      '\n\n',
+    ),
   );
   const [page, section] = result.search;
 
@@ -262,7 +279,7 @@ test('搜索分节', async () => {
   expect(page).toMatchObject({
     url: '/example',
     heading: '',
-    text: 'intro',
+    text: 'intro Appendix notes',
   });
 
   expect(section).toMatchObject({
@@ -453,6 +470,27 @@ test('不改写动态 id，静态标题仍可搜索', async () => {
 
   expect(result.code).toContain('id={id}');
   expect(page?.text).toBe('hello world');
+});
+
+test('动态章节标题不重复收录页面描述', async () => {
+  const { search } = await compileContent(
+    project,
+    '/site/content/guide.mdx',
+    [
+      '---',
+      'description: Getting started',
+      'section: Setup',
+      '---',
+      '',
+      '<h2 id="setup">{frontmatter.section}</h2>',
+      '',
+      'Install Bun',
+    ].join('\n'),
+  );
+  const [page, section] = search;
+
+  expect(page?.text).toBe('Getting started');
+  expect(section).toMatchObject({ url: '/guide#setup', text: 'Install Bun' });
 });
 
 test('标题 id 遵循 JSX 属性展开顺序', async () => {
