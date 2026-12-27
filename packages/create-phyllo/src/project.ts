@@ -1,5 +1,6 @@
 import { basename, join } from 'node:path';
 
+import { file, write } from 'bun';
 import { input, select } from 'rebake/prompts';
 import validate from 'validate-npm-package-name';
 
@@ -9,6 +10,7 @@ import {
   copyTemplate,
   isValidPackageName,
   prepareDirectory,
+  TEMPLATE_DIR,
   templateJson,
   validatePackageName,
 } from './scaffold';
@@ -83,16 +85,23 @@ export async function createProject(
     throw new Error(`Use a valid npm theme package name: ${choice.name}`);
   }
 
+  const docs = !choice.local && choice.name === 'phyllo-theme-docs';
+
   await copyTemplate('site', root, {
     NAME: name,
     THEME: choice.name,
     THEME_LITERAL: JSON.stringify(choice.name),
-    THEME_VERSION: choice.local ? 'workspace:*' : 'latest',
+    THEME_VERSION: choice.local ? 'workspace:*' : docs ? '^0.2.0' : 'latest',
     DEV_ENGINES: templateJson(devEngines),
   });
 
   if (choice.local) {
     await createTheme(join(root, 'themes', choice.local), choice.name);
   }
+  await write(
+    join(root, 'content/index.mdx'),
+    docs ? file(join(TEMPLATE_DIR, 'docs/index.mdx')) : '',
+  );
+
   return root;
 }

@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import validate from 'validate-npm-package-name';
 
 /** 模板目录。 */
-const TEMPLATE_DIR = join(import.meta.dir, '..', 'templates');
+export const TEMPLATE_DIR = join(import.meta.dir, '..', 'templates');
 
 /**
  * 判断名称是否可以创建为新 npm 包。
