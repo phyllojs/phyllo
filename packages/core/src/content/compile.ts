@@ -200,27 +200,6 @@ async function dependenciesChanged(
 }
 
 /**
- * 编译内容文件，并把引用到的静态资源写入构建产物。
- *
- * @param filename - 内容文件的绝对路径。
- * @param compile - 内容编译器。
- * @param files - 收集构建产物的映射。
- * @returns 编译结果。
- */
-export async function loadContent(
-  filename: string,
-  compile: ReturnType<typeof createCompiler>,
-  files: Map<string, Blob | string>,
-): Promise<CompiledContent> {
-  const result = await compile(filename);
-
-  for (const { target, content } of result.assets.values()) {
-    files.set(target, content);
-  }
-  return result;
-}
-
-/**
  * 编译单个内容文件，生成页面信息、ESM 代码、静态资源和搜索文档。
  *
  * @param project - 解析后的站点工程信息。

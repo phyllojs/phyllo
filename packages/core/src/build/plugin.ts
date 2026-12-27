@@ -1,7 +1,6 @@
 import { type BunPlugin, type PluginBuilder } from 'bun';
 
-import { type ContentLoader, logicalContentFile } from '../content';
-import { loadContent } from '../content/compile';
+import { type ContentLoader, loadContent } from '../content';
 import { ASSET_MODULE, assetModule, loadDevCss, resolveAsset } from './assets';
 
 /** 区分图片的 JS 包装模块和 CSS 引用的原文件。 */
@@ -37,13 +36,10 @@ export function contentPlugin(options: ContentLoader): BunPlugin {
       resolveSiteRuntime(build, project.root);
 
       // 内容模块按真实位置解析；加载时按真实目录映射还原逻辑路径编译。
-      build.onLoad({ filter: /\.mdx?$/ }, async ({ path }) => {
-        const filename = logicalContentFile(path, options.directories);
-        const { code } = await loadContent(filename, options.compile, options.files);
-
-        devInputs?.content.set(filename, code);
-        return { contents: code, loader: 'jsx' };
-      });
+      build.onLoad({ filter: /\.mdx?$/ }, async ({ path }) => ({
+        contents: await loadContent(path, options),
+        loader: 'jsx',
+      }));
 
       if (devInputs) {
         build.onLoad({ filter: /\.css$/ }, args => loadDevCss(args, options));

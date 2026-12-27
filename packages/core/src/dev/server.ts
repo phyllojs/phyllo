@@ -1,6 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { existsSync, lstatSync, watch, type WatchEventType } from 'node:fs';
-import { realpath, rm } from 'node:fs/promises';
 import {
   basename,
   dirname,
@@ -16,7 +15,6 @@ import {
   argv,
   type BunPlugin,
   deepEquals,
-  hash,
   escapeHTML,
   file,
   type HTMLBundle,
@@ -42,11 +40,6 @@ import {
 import { resolveSiteRuntime } from '../build/plugin';
 import { MissingDirectoryError } from '../config/project';
 import { pageFile } from '../content';
-import {
-  logicalContentFile,
-} from '../content';
-import { loadContent } from '../content/compile';
-import { contentBridgePath, contentSources } from './content';
 import { writeIfChanged } from '../utils/fs';
 import { modulePath } from '../utils/module';
 import { isWithin } from '../utils/path';
@@ -67,13 +60,16 @@ interface DevServerState {
   closed: boolean;
 }
 
-type Update = 'build' | 'static' | 'reload';
+type Update = 'build' | 'static' | 'content' | 'reload';
 
 const state: DevServerState = { closed: false };
 
 // dev 启动子进程时已将工作目录设为站点的真实路径。
 const ROOT = process.cwd();
 const PUBLIC = join(ROOT, 'public');
+
+// Bun 内联 JSON，重写这个共享依赖能让已加载的正文重新执行 onLoad。
+const CONTENT_ENTRY = 'content.json';
 
 // 区分 JS 导入的地址模块与 CSS 引用的原始图片。
 const ASSET_SUFFIX = '?phyllo';
@@ -85,39 +81,6 @@ function isRegularFile(path: string) {
   } catch {
     return false;
   }
-}
-
-/** 桥接目标模块的命名空间。 */
-const CONTENT_NAMESPACE = 'phyllo-content';
-
-/**
- * 生成内容桥接模块：导出目标带编译结果哈希。
- *
- * 编译成功才重写桥接模块。编译失败时直接抛出：加载钩子让错误交给 Bun 原生反馈，
- * 主动刷新由调用方保留上次可用的桥接，错误仍由服务端构建与打包器在引用时报告。
- *
- * 导出目标使用真实路径，解析保持打包器原生行为；编译按真实目录映射出的逻辑路径
- * 进行，页面地址与相对链接保持在 `content/` 下。
- *
- * @param source - 内容源文件的逻辑路径。
- * @returns 桥接模块的绝对路径。
- * @throws 编译失败时抛出错误。
- */
-async function contentBridgeFile(source: string): Promise<string> {
-  const build = state.build!;
-  const bridge = contentBridgePath(build.project.workDir, source);
-  const result = await loadContent(source, build.compile, build.files);
-  const real = await realpath(source);
-  const target = `${real}?phyllo-content=${hash(result.code).toString(16)}`;
-
-  contentSources.add(source);
-
-  await writeIfChanged(
-    bridge,
-    `export * from ${JSON.stringify(target)};\nexport { default } from ${JSON.stringify(target)};\n`,
-  );
-
-  return bridge;
 }
 
 /**
@@ -157,44 +120,21 @@ export default {
       loadDevCss(args, state.build!),
     );
 
-    // 桥接目标使用独立命名空间加载，避免与页面模块的身份过滤器重叠。
-    builder.onResolve({ filter: /\?phyllo-content=/ }, args => ({
-      path: args.path,
-      namespace: CONTENT_NAMESPACE,
-    }));
+    builder.onLoad({ filter: /\.mdx?$/ }, async ({ path }) => {
+      // 页面索引、服务端和热更新使用同一轮编译结果。
+      await state.pending;
 
-    builder.onLoad(
-      { filter: /.*/, namespace: CONTENT_NAMESPACE },
-      async args => {
-        const build = state.build;
+      const build = state.build!;
+      const code = build.devInputs!.content.get(path);
 
-        if (!build) {
-          return;
-        }
-        const separator = args.path.indexOf('?phyllo-content=');
-        const source = logicalContentFile(
-          args.path.slice(0, separator),
-          build.directories,
-        );
-        const result = await loadContent(source, build.compile, build.files);
-
-        return { contents: result.code, loader: 'jsx' };
-      },
-    );
-
-    // 内容模块按真实位置加载；编译按真实目录映射出的逻辑路径进行，只再导出桥接模块。
-    builder.onLoad({ filter: /\.mdx?$/ }, async args => {
-      const build = state.build;
-
-      if (!build) {
+      if (code === undefined) {
         return;
       }
-      const source = logicalContentFile(args.path, build.directories);
-      const bridge = await contentBridgeFile(source);
+      const entry = join(build.project.workDir, 'dev', CONTENT_ENTRY);
 
       return {
-        contents: `export * from ${JSON.stringify(bridge)};\nexport { default } from ${JSON.stringify(bridge)};\n`,
-        loader: 'js',
+        contents: `${code}\nimport ${JSON.stringify(entry)};\n`,
+        loader: 'jsx',
       };
     });
 
@@ -344,6 +284,7 @@ async function startServer(directory: string, options: DevOptions) {
   const watchers = new Map<string, ReturnType<typeof watch>>();
   const entryDir = join(ROOT, '.phyllo', 'dev');
   const reloadEntry = join(entryDir, 'reload.ts');
+  const contentEntry = join(entryDir, CONTENT_ENTRY);
   const updates = new Set<Update>();
 
   // 失败时保留已发现的依赖，下一次成功后直接使用该次构建的文件集合。
@@ -745,30 +686,18 @@ async function startServer(directory: string, options: DevOptions) {
         updates.add('reload');
       }
 
+      const current = next.devInputs!.content;
+
+      // 新增和移除的模块由 Bun 处理，只通知仍在使用的正文编译结果变化。
+      for (const [path, code] of previous.devInputs!.content) {
+        if (current.has(path) && current.get(path) !== code) {
+          updates.add('content');
+          break;
+        }
+      }
     }
     state.build = next;
     state.error = undefined;
-    /*
-     * 每轮重建都按最新编译结果刷新桥接：配置变化、引用资源变化与源文件变化
-     * 都在内容编译结果里体现，writeIfChanged 保证内容不变时不产生写入。
-     */
-    for (const source of contentSources) {
-      if (!(await file(source).exists())) {
-        contentSources.delete(source);
-
-        await rm(contentBridgePath(next.project.workDir, source), {
-          force: true,
-        });
-        continue;
-      }
-
-      try {
-        await contentBridgeFile(source);
-      } catch (error) {
-        // 主动刷新失败时保留上次可用的桥接，错误由服务端构建与打包器在引用时报告。
-        console.error(error);
-      }
-    }
     syncWatchers(next.devInputs!.files);
   }
 
@@ -802,11 +731,15 @@ async function startServer(directory: string, options: DevOptions) {
         }
         const reload = updates.delete('reload');
 
+        if (updates.delete('content')) {
+          await write(contentEntry, 'null');
+        }
 
         if (build) {
           await write(reloadEntry, reloadSource(reload));
         }
       } catch (error) {
+        updates.delete('content');
         updates.delete('reload');
         reportError(error);
       }
@@ -825,6 +758,7 @@ async function startServer(directory: string, options: DevOptions) {
   await writeIfChanged(join(entryDir, 'client.ts'), CLIENT_STUB);
   await writeIfChanged(join(entryDir, 'index.html'), ENTRY_SOURCE);
   await writeIfChanged(reloadEntry, reloadSource(false));
+  await writeIfChanged(contentEntry, 'null');
 
   const entry = (await import(join(entryDir, 'index.html')))
     .default as HTMLBundle;

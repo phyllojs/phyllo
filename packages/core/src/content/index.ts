@@ -90,17 +90,14 @@ export async function scanContent(content: string) {
  * 模块路径保持真实位置；内容模块按最近的已映射祖先目录换算逻辑路径，未参与页面
  * 扫描的子目录（如以 `.` 开头的片段目录）同样覆盖，主题文件保持原路径。
  *
- * @param path - 模块路径，可能带查询。
+ * @param file - 模块的真实路径。
  * @param directories - 真实目录到逻辑目录的映射。
  * @returns 编译内容使用的逻辑文件路径。
  */
 export function logicalContentFile(
-  path: string,
+  file: string,
   directories: ReadonlyMap<string, string>,
 ): string {
-  const separator = path.indexOf('?');
-  const file = separator < 0 ? path : path.slice(0, separator);
-
   let current = dirname(file);
 
   for (;;) {
@@ -134,6 +131,22 @@ export interface ContentLoader {
     content: Map<string, string>;
     cache: ContentCache;
   };
+}
+
+/** 按逻辑路径编译正文，将引用的资源加入本次构建，返回模块源码。 */
+export async function loadContent(
+  path: string,
+  { compile, directories, files, devInputs }: ContentLoader,
+) {
+  const source = logicalContentFile(path, directories);
+  const { assets, code } = await compile(source);
+
+  for (const { target, content } of assets.values()) {
+    files.set(target, content);
+  }
+  devInputs?.content.set(path, code);
+
+  return code;
 }
 
 /**

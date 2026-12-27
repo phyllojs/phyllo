@@ -47,7 +47,7 @@ export interface SiteBuild
   extends
     RouteTable,
     RenderRuntime,
-    Pick<ContentLoader, 'project' | 'files' | 'devInputs' | 'compile' | 'directories'> {
+    Pick<ContentLoader, 'project' | 'files' | 'devInputs'> {
   /** 静态文件的输出路径到源文件绝对路径的映射。 */
   staticFiles: ReadonlyMap<string, string>;
   /** 来源地址到最终目标地址的映射。 */
@@ -332,8 +332,6 @@ export async function createBuild(
     staticFiles,
     redirects,
     render,
-    compile: loader.compile,
-    directories,
   };
 }
 

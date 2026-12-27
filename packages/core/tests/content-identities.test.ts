@@ -13,14 +13,6 @@ test('内容模块按真实目录映射还原逻辑文件路径', () => {
     '/site/content/published/article.mdx',
   );
 
-  // 查询只用于模块缓存标识，不参与路径判断。
-  expect(
-    logicalContentFile(
-      '/external/source/article.mdx?phyllo-content=abcdef',
-      directories,
-    ),
-  ).toBe('/site/content/published/article.mdx');
-
   // 内容目录内的真实目录映射到自身。
   expect(logicalContentFile('/site/content/inner/x.mdx', directories)).toBe(
     '/site/content/inner/x.mdx',
