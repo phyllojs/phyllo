@@ -1,4 +1,4 @@
-import { ok, rejects } from 'node:assert/strict';
+import { rejects } from 'node:assert/strict';
 import { mkdtempDisposable, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -6,12 +6,7 @@ import { join } from 'node:path';
 import { write } from 'bun';
 
 import { createBuild, type SiteBuild } from '../packages/core/src/build';
-
-function expectIncludes(name: string, text: string, values: readonly string[]) {
-  for (const value of values) {
-    ok(text.includes(value), `${name}缺少：${value}`);
-  }
-}
+import { expectIncludes } from './verify-project';
 
 await using temp = await mkdtempDisposable(
   join(tmpdir(), 'phyllo-frontmatter-'),

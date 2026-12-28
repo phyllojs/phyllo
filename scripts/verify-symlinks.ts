@@ -19,13 +19,7 @@ import { scanContent } from '../packages/core/src/content';
 import { createCompiler } from '../packages/core/src/content/compile';
 import { contentPaths } from '../packages/core/src/content/paths';
 import { sync } from '../packages/core/src/content/sync';
-import { verifyProject } from './verify-project';
-
-function expectIncludes(name: string, text: string, values: readonly string[]) {
-  for (const value of values) {
-    ok(text.includes(value), `${name}缺少：${value}`);
-  }
-}
+import { expectIncludes, verifyProject } from './verify-project';
 
 await using temp = await mkdtempDisposable(join(tmpdir(), 'phyllo-symlinks-'));
 const root = await realpath(temp.path);

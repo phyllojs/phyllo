@@ -18,39 +18,7 @@ import {
 } from '../packages/core/src/content/compile';
 import { contentPaths } from '../packages/core/src/content/paths';
 import { dev } from '../packages/core/src/dev';
-import { verifyProject } from './verify-project';
-
-/** 等待开发服务返回指定状态和正文，超时信号也能中止挂起的请求。 */
-async function waitFor(
-  base: URL,
-  pathname: string,
-  status: number,
-  marker = '',
-) {
-  const signal = AbortSignal.timeout(20_000);
-
-  let last: string;
-
-  for (;;) {
-    try {
-      const response = await fetch(new URL(pathname, base), { signal });
-      const body = await response.text();
-      const found = body.includes(marker);
-
-      if (response.status === status && found) {
-        return body;
-      }
-      last = `${response.status}${!found ? `（缺少 ${marker}）` : ''}`;
-    } catch (error) {
-      last = String(error);
-    }
-
-    if (signal.aborted) {
-      throw new Error(`${pathname} 未在时限内变为 ${status}：${last}`);
-    }
-    await Bun.sleep(200);
-  }
-}
+import { verifyProject, waitFor } from './verify-project';
 
 /**
  * 验证内容缓存的复用与释放，以及资源、目录链接和配置依赖变化后的重建。
