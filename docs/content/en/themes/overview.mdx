@@ -1,35 +1,30 @@
-# Theme overview \{#themes\}
+---
+description: Learn what a Phyllo theme controls and when to use a published theme or build one locally.
+---
 
-The theme decides the kind of site you get and how it looks. It provides the home page, navigation, article layout, and interactions.
+# How themes work \{#themes\}
 
-## What a theme does \{#responsibilities\}
+The same article can appear on a documentation site with a sidebar or as a blog post. Your theme determines how the page looks and how readers find other articles.
 
-A theme takes care of the following:
+## What does a theme do? \{#responsibilities\}
 
-- It decides the HTML structure and metadata of pages.
-- It provides the layout of the home page, navigation, article lists, and article pages.
-- It provides interactions such as search, light and dark mode, and language switching.
-- It exposes adjustable appearance through CSS variables and content components.
+Phyllo derives each page URL from the file path and passes the article body to the theme. The theme defines the HTML structure and styles and sets the browser tab title, page description, and language.
 
-Articles provide the content, and the theme decides page structure and styles. With the same content, switching themes changes both the kind of site and its layout.
+Features vary by theme. The local theme from *Getting started* lists articles in the header. The documentation theme organizes the sidebar into sections you define and includes search, light and dark modes, and a language switcher.
 
-## npm themes and local themes \{#sources\}
+## Published and local themes \{#sources\}
 
-Themes are published as packages, and there are two main sources. npm is the package registry for JavaScript:
+| Theme     | Where it lives                             | When to use it                                         |
+| --------- | ------------------------------------------ | ------------------------------------------------------ |
+| Published | On npm, installed in your project with Bun | You want to use an existing theme and receive updates. |
+| Local     | In your project’s `themes/` directory      | You want to develop or maintain a theme for your site. |
 
-| Source       | Where it lives                                           | When to use it                                      |
-| ------------ | -------------------------------------------------------- | --------------------------------------------------- |
-| npm themes   | Published on npm and installed into the project with Bun | Using and updating an already published theme       |
-| Local themes | Source code kept in the project's `themes/` directory    | Developing or maintaining a theme for your own site |
-
-Both kinds of themes have their own package name. Enter the package name in the site configuration to use one. References work the same way for both.
+For either option, set `theme` in your site configuration to the package name.
 
 ## Official themes \{#official-themes\}
 
-The official themes currently include the [docs theme](./docs/index.mdx). `phyllo-theme-docs` organizes content into sections and provides a top bar, a sidebar, an in-page outline, search, and a language switcher.
+Phyllo publishes the official [documentation theme](./docs/index.mdx) as `phyllo-theme-docs`. Creating a local theme doesn’t install it.
 
-Official themes are released separately from the framework. A site that does not use a theme does not download or build that theme's code.
+## Install or develop a theme \{#install\}
 
-## Installing and developing \{#install\}
-
-For the steps to install a theme, enter its package name, and switch themes, see [Installing and using themes](./installation.mdx). To keep an existing theme's look and add your own changes, use [Customizing themes](./customization.mdx). To design layout and interactions from scratch, use [Writing a theme](./development.mdx).
+See [Install a theme](./installation.mdx) for instructions on installing, enabling, and switching themes. To keep an existing design and make your own changes, [customize a theme](./customization.mdx). To design the layout and interactions from scratch, [build a theme](./development.mdx).

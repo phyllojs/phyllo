@@ -1,36 +1,44 @@
-# Installing and using themes \{#theme-installation\}
+---
+description: Install a theme from npm, connect a local theme through Bun workspaces, or switch themes on an existing site.
+---
 
-A theme must be installed into the site, then enabled through the `theme` field in `phyllo.config.ts`. This page uses the official docs theme as the example. Other published themes follow the same steps.
+# Install a theme \{#theme-installation\}
 
-## Choosing a theme when creating a site \{#new-site\}
+Install the theme in your site, then set `theme` in `phyllo.config.ts` to its package name. The examples use the official documentation theme. The same steps work for other published themes.
 
-When you initialize a project, you can choose the official docs theme or a custom theme. Pass the package name to skip the prompt:
+## Choose a theme for a new site \{#new-site\}
+
+When you create a site, select **Documentation** from the theme menu or specify the package name on the command line.
 
 ```sh
 phyllo init my-site --theme phyllo-theme-docs
+cd my-site
+bun install
 ```
 
-The tool writes the theme into the dependency declarations. Enter the project directory and run `bun install` to finish the installation. You do not need to add the dependency by hand.
+The CLI sets up navigation in `content/index.mdx`. Start the development server and click **Get started** on the homepage to open `content/getting-started.mdx`.
 
-## Installing an npm theme \{#npm-themes\}
+## Install a theme from npm \{#npm-themes\}
 
-For an existing site, install the theme first:
+For an existing site, run the install command in the project directory.
 
 ```sh
 bun add phyllo-theme-docs
 ```
 
-Then enter the package name in the site configuration and leave the other fields as they are:
+Set the package name in your site configuration. Leave the other settings in place.
 
 ```ts
 theme: 'phyllo-theme-docs',
 ```
 
-Community themes install the same way. Before installing, check the theme's README for the package name, the required Phyllo version, and configuration notes. Themes are installed in the site project rather than globally, so each site can choose its own theme version.
+Installing the theme preserves your existing articles and homepage. To link to articles from the homepage, [set up navigation](./docs/index.mdx#home-settings) in `content/index.mdx`.
 
-## Using a local theme \{#local-themes\}
+Install community themes the same way. Check the theme’s `README` for the package name, supported Phyllo versions, and configuration instructions.
 
-Local theme source code lives in the project's `themes/` directory and is connected to the site through a workspace. A workspace lets several packages in the same project reference each other. The package name is written in the local theme's `package.json`. Use the same package name in the site configuration's `theme`:
+## Use a local theme \{#local-themes\}
+
+Bun workspaces let your site use local theme packages under `themes/`. For example, to use a theme named `phyllo-theme-custom`, add this dependency to the site’s `package.json`.
 
 ```json
 {
@@ -40,22 +48,24 @@ Local theme source code lives in the project's `themes/` directory and is connec
 }
 ```
 
-`workspace:*` means using the package with that name from the workspace. The init tool already declares `"workspaces": ["themes/*"]` and adds the theme you chose, so you do not need to configure anything by hand. For the steps to write a theme yourself, see [Writing a theme](./development.mdx).
+`workspace:*` tells Bun to use the package with that name in the workspace. Run `bun install`, then set `theme: 'phyllo-theme-custom'` in `phyllo.config.ts`.
 
-## Switching themes \{#switch-theme\}
+The CLI already declares `"workspaces": ["themes/*"]`. If you selected **Custom theme** when creating the site, the CLI also connected the generated theme for you. To create another one, see [Build a theme](./development.mdx).
 
-To switch themes, install the new package first, then change `theme`.
+## Switch themes \{#switch-theme\}
 
-Theme-specific frontmatter and components need to be adjusted according to the new theme's documentation. For example, the docs theme uses `nav` to configure navigation, while other themes may use different settings. MDX files that import components from the old theme also need their imports and usage checked.
+Install the new package before changing `theme`.
 
-## Previewing and troubleshooting \{#preview\}
+Update any theme-specific frontmatter and components to match the new theme’s documentation. For example, the documentation theme uses `nav` for navigation. Another theme may use different settings. Check imports and component usage in MDX files that rely on the old theme.
 
-Start the dev server in the site directory:
+## Preview and troubleshoot \{#preview\}
+
+Start the development server from the site directory.
 
 ```sh
-bun run dev
+phyllo dev
 ```
 
-Open the address shown in the terminal. The pages use the selected theme. When the theme package name is misspelled or a dependency is not installed, the dev server and the build report a clear error. For fixes, see [Troubleshooting](../about/troubleshooting.mdx).
+Open the URL printed in your terminal to preview the selected theme. If the package name is misspelled or the dependency is missing, both preview and build report an error. See [Troubleshooting](../about/troubleshooting.mdx).
 
-For how to configure the official docs theme, see [Using the docs theme](./docs/index.mdx). For community themes, follow each theme's own documentation.
+For the official theme, see [Use the documentation theme](./docs/index.mdx). For community themes, follow the instructions in each theme’s documentation.

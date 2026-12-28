@@ -1,36 +1,40 @@
 # 安装与使用 \{#theme-installation\}
 
-主题需要安装到站点，再通过 `phyllo.config.ts` 的 `theme` 字段启用。本页以官方文档主题为例，其他已发布的主题使用相同步骤。
+先在站点中安装主题，再通过 `phyllo.config.ts` 的 `theme` 字段启用主题。本页以官方文档主题为例。其他已发布的主题也适用这些步骤。
 
-## 创建站点时选择 \{#new-site\}
+## 创建站点时选择主题 \{#new-site\}
 
-初始化项目时，可以选择官方文档主题或自定义主题。指定包名可以跳过询问：
+新建站点时，在主题菜单中选择 **Documentation**，或在命令中指定包名。
 
 ```sh
 phyllo init my-site --theme phyllo-theme-docs
+cd my-site
+bun install
 ```
 
-工具会把主题写入依赖声明。进入项目目录运行 `bun install` 即完成安装，无需手动添加依赖。
+初始化工具会在 `content/index.mdx` 中配置导航。启动预览后，点击首页的 **Get started** 即可阅读 `content/getting-started.mdx`。
 
 ## 安装 npm 主题 \{#npm-themes\}
 
-已有站点可以先安装主题：
+已有站点可以在项目目录中安装主题。
 
 ```sh
 bun add phyllo-theme-docs
 ```
 
-然后在站点配置中填写包名，其他字段保持不变：
+在站点配置中将 `theme` 设为主题包名，其他字段保持不变。
 
 ```ts
 theme: 'phyllo-theme-docs',
 ```
 
-社区主题的安装方式相同。安装前可以通过主题的 README 确认包名、Phyllo 版本要求和配置说明。主题安装在站点项目中，不使用全局安装，因此每个站点可以独立选择主题版本。
+安装主题会保留已有文章和首页。要从首页进入文章，请在 `content/index.mdx` 中 [设置导航](./docs/index.mdx#home-settings)。
+
+社区主题的安装方式相同。安装前，请查阅主题的 `README`，确认包名、Phyllo 版本要求和配置方法。
 
 ## 使用本地主题 \{#local-themes\}
 
-本地主题的源码保存在项目的 `themes/` 目录中，通过工作区接入站点。工作区（workspace）让同一项目中的多个软件包互相引用。包名写在本地主题的 `package.json` 中。站点配置的 `theme` 填写同一个包名：
+站点通过 Bun 工作区引用 `themes/` 下的本地主题。以包名为 `phyllo-theme-custom` 的主题为例，在站点的 `package.json` 中添加这项依赖。
 
 ```json
 {
@@ -40,22 +44,24 @@ theme: 'phyllo-theme-docs',
 }
 ```
 
-`workspace:*` 表示使用工作区内的同名包。初始化工具已经声明 `"workspaces": ["themes/*"]`，并加入所选的主题，无需手动配置。自行编写主题的步骤见 [编写主题](./development.mdx)。
+`workspace:*` 表示使用工作区内的同名包。运行 `bun install` 后，在 `phyllo.config.ts` 中设置 `theme: 'phyllo-theme-custom'`。
+
+初始化工具已声明 `"workspaces": ["themes/*"]`。如果创建站点时选择了 **Custom theme**，初始化工具已经接入本地主题，无需重复这些步骤。要创建另一个主题，请阅读 [编写主题](./development.mdx)。
 
 ## 更换主题 \{#switch-theme\}
 
 更换主题时先安装新包，再修改 `theme`。
 
-主题自己的 frontmatter 和组件需要按新主题的说明调整。例如，文档主题使用 `nav` 配置导航，其他主题可能采用不同的设置。文章中导入了旧主题组件的 MDX 文件，也需要检查导入和用法。
+请按新主题的说明调整专用的 frontmatter 字段和组件。例如，文档主题使用 `nav` 配置导航，其他主题可能采用不同的设置。如果 MDX 文章使用了旧主题的组件，还需要检查导入语句和组件用法。
 
 ## 预览与排查 \{#preview\}
 
-在站点目录启动预览：
+在站点目录中启动预览。
 
 ```sh
-bun run dev
+phyllo dev
 ```
 
-打开终端显示的地址，页面会使用所选主题。主题包名拼写错误或依赖未安装时，预览和构建会输出明确错误，处理方法见 [故障排查](../about/troubleshooting.mdx)。
+打开终端显示的地址，查看使用新主题的页面。如果主题包名拼写错误或依赖未安装，预览和构建都会报错。处理方法见 [故障排查](../about/troubleshooting.mdx)。
 
 官方文档主题的配置方式见 [使用文档主题](./docs/index.mdx)。社区主题的配置方式以各自的使用说明为准。
