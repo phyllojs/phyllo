@@ -1,75 +1,119 @@
+---
+description: Link to articles and sections, include images and downloads, and publish files from public or another project’s build directory.
+---
+
 # Links and assets \{#links-and-assets\}
 
-This page covers links between pages, external links, and how assets such as images are handled.
+Use Markdown links to point to other pages, external sites, images, and downloadable files.
 
-## Linking to other pages \{#links\}
+## Link to another page \{#links\}
 
-Link between pages with relative file paths:
-
-```mdx
-[Installation guide](./guide/installation.mdx)
-```
-
-The path is relative to the current file. At build time, Phyllo rewrites `.md` and `.mdx` links to page URLs, so you do not need to write the final URL by hand. From `content/getting-started.mdx`, the link above points to `/guide/installation`.
-
-After you move or rename a page, links to it must be updated as well.
-
-## Linking to sections \{#anchors\}
-
-Append an anchor to the file path to jump to a specific section of the target page:
+Use a path relative to the current file.
 
 ```mdx
-[Prepare the environment](./guide/installation.mdx#prerequisites)
+[Installation](./guide/installation.mdx)
 ```
 
-The target page must contain the matching anchor, for example `## Prepare the environment \{#prerequisites\}`. For how to write anchors, see [Writing articles](./writing.mdx#anchors).
+During development and builds, Phyllo rewrites relative links to `.md` and `.mdx` files as page URLs, keeping any query string and anchor. For example, in `content/getting-started.mdx` the link above points to `/guide/installation`.
+
+Include the full filename and extension. Update relative links when you move an article. If you’ve set up a [redirect](../reference/configuration.mdx#redirects) from the old URL, existing links can still reach the new page through that redirect.
+
+## Link to a section \{#anchors\}
+
+Append an anchor to the file path to link to a specific section.
+
+```mdx
+[Set up your environment](./guide/installation.mdx#prerequisites)
+```
+
+The target page needs a matching anchor, such as `## Set up your environment \{#prerequisites\}`. See [Section anchors](./writing.mdx#anchors).
 
 ## External links \{#external-links\}
 
-Use the full URL for external sites:
+Use the full URL for links to other sites.
 
 ```mdx
-[Phyllo repository](https://github.com/phyllojs/phyllo)
+[Phyllo on GitHub](https://github.com/phyllojs/phyllo)
 ```
 
-URLs starting with `/`, `#`, or `?` are kept as they are and are not rewritten.
+Phyllo leaves URLs that start with `/`, `#`, or `?` unchanged.
 
-## Adding images \{#images\}
+## Add an image \{#images\}
 
-Images use Markdown syntax, and the path is again relative to the current file:
+Use Markdown image syntax with a path relative to the current file.
 
 ```mdx
 ![Project preview](./images/preview.png)
 ```
 
-The text in square brackets is the alt text. Screen readers read it, and it is also shown when the image fails to load.
+The text in square brackets is the alternative text. Screen readers read it aloud, and browsers display it if the image fails to load.
 
-## The public directory \{#public\}
+## Reference links \{#reference-links\}
 
-`public/` holds files with fixed URLs, such as favicons, fonts, and images used by other systems. The file `public/logo.svg` is served at `/logo.svg`, and files are copied to the output directory unchanged. Reference these files with a root-relative path, for example `/logo.svg`.
+When you use the same URL several times in an article, give it a name. Here, `guide` refers to a downloadable installation guide.
 
-Images referenced by a page should go in `content/`. These assets go through the build pipeline, as described in the next section.
+```md
+[Download the guide][guide]
 
-## How assets are built \{#assets\}
+[guide]: ./guide.pdf
+```
 
-Images and attachments referenced by relative paths are built along with the page:
+You can use references for images too. Phyllo checks only the definitions you use in the article and publishes the corresponding files. If you define a name more than once, the first definition wins.
 
-- The file is copied to the output directory with a content hash in its name, so browsers can cache it for a long time.
-- References in the page are rewritten to the new URL.
-- A file referenced in several places shares a single copy.
+## The `public/` directory \{#public\}
 
-Reference paths are relative to the directory of the source file. When you move an article, move its assets along with it, or update the references. You can also import assets directly in components. The bundler handles those references.
+Use `public/` for files that need a fixed URL, such as favicons, fonts, or images that other systems link to. Phyllo copies `public/logo.svg` unchanged to the output directory. Refer to it by its path from the site root, `/logo.svg`.
 
-Files with fixed URLs that pages do not reference belong in `public/`.
+Keep images that belong to articles in `content/`. See [How Phyllo builds assets](#assets).
+
+## Publish files from another directory \{#static\}
+
+Use `static` to publish another project’s build output without copying it into `public/` first.
+
+Suppose a demo project in `demo/` sits alongside your documentation site. Before you preview or build the docs, run this command from the documentation site’s root. It bundles the demo page and its scripts into `../demo/dist/`.
+
+```sh
+bun build ../demo/index.html --outdir ../demo/dist
+```
+
+In the documentation site’s `phyllo.config.ts`, map `../demo/dist/` to `/demo/`.
+
+```ts
+static: {
+  '/demo/': '../demo/dist',
+},
+```
+
+Open `/demo/index.html` to preview the demo. By default, Phyllo copies the files unchanged to `dist/demo/` when it builds the documentation site. Relative links in the demo keep working.
+
+During development, changes to files in `public/` or a directory mapped with `static` trigger a full reload of open Phyllo pages. If you open a static HTML file directly, refresh it manually. Phyllo serves it unchanged.
+
+See the [configuration reference](../reference/configuration.mdx#static) for path requirements.
+
+## How Phyllo builds assets \{#assets\}
+
+When you use a relative path in Markdown to link to an image or attachment, Phyllo publishes the file with the page.
+
+- Phyllo copies the file to the output directory and adds a content hash to the filename for long-term caching.
+- It rewrites references in the page to use the new URL.
+- Multiple references to the same file share one copy.
+
+Paths resolve from the directory containing the source file. If you move an article, move its assets with it or update the paths.
+
+If you write `<img src="./images/preview.png" />` directly in HTML or JSX, the browser resolves the path relative to the page URL. To have Phyllo publish an image with a component, [use `import` to load the image](../themes/development.mdx#styles-and-interaction).
 
 ## Link checks \{#link-checks\}
 
-The build fails in the following cases:
+Phyllo checks relative links and image paths written in Markdown. The build fails in any of these cases.
 
-- A relative link points to a file outside the content directory.
-- A page has duplicate heading anchors.
-- A referenced image or other asset file does not exist.
+- A relative link points to a page that doesn’t exist and has no redirect. Hidden files and articles in hidden directories don’t generate pages.
+- A relative link points outside the content directory.
+- An image or another referenced asset is missing.
 
-For other build errors, see [Troubleshooting](../about/troubleshooting.mdx).
+Phyllo leaves root-relative URLs and URLs in HTML or JSX `href` and `src` attributes unchanged. It doesn’t check whether those pages or files exist.
 
-For how to write page metadata at the top of a file, see [Page metadata](./frontmatter.mdx).
+[Duplicate anchors](../about/troubleshooting.mdx#duplicate-anchor) on a page cause a build error. Phyllo doesn’t check whether the target page contains the anchor specified in a link.
+
+For help with broken links, see [Troubleshooting](../about/troubleshooting.mdx#broken-links).
+
+Next, learn how to set [page metadata](./frontmatter.mdx).

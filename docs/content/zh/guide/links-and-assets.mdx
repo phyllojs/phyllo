@@ -1,22 +1,22 @@
 # 链接与资源 \{#links-and-assets\}
 
-本页介绍页面之间的链接、外部链接和图片等资源的处理方式。
+你可以用 Markdown 链接站内文章、外部网站、图片和附件。
 
 ## 链接其他页面 \{#links\}
 
-页面之间使用相对文件路径链接：
+链接到其他页面时，请使用相对于当前文件的路径。
 
 ```mdx
 [安装说明](./guide/installation.mdx)
 ```
 
-路径相对于当前文件。构建时，Phyllo 将 `.md` 和 `.mdx` 链接改写为页面地址，不需要手动填写最终网址。从 `content/getting-started.mdx` 出发，上面的链接对应 `/guide/installation`。
+预览和构建时，Phyllo 会把指向 `.md` 或 `.mdx` 文件的相对链接改写为页面地址，并保留查询参数和锚点。例如，在 `content/getting-started.mdx` 中，上面的链接指向 `/guide/installation`。
 
-移动或重命名页面后，指向它的链接需要同步更新。
+请写出目标文件的完整名称，包括扩展名。移动文章后，建议同步更新相对链接。如果为旧地址配置了 [重定向](../reference/configuration.mdx#redirects)，原链接仍能通过旧地址跳转。
 
 ## 链接到章节 \{#anchors\}
 
-在文件路径后附加锚点，可以跳转到目标页面的指定小节：
+在文件路径后加上锚点，链接就能指向目标页面的具体章节。
 
 ```mdx
 [准备环境](./guide/installation.mdx#prerequisites)
@@ -26,50 +26,88 @@
 
 ## 外部链接 \{#external-links\}
 
-外部网站使用完整网址：
+链接到外部网站时，请使用完整网址。
 
 ```mdx
 [Phyllo 仓库](https://github.com/phyllojs/phyllo)
 ```
 
-以 `/`、`#` 或 `?` 开头的地址会原样保留，不会被改写。
+Phyllo 会保留以 `/`、`#` 或 `?` 开头的地址。
 
 ## 插入图片 \{#images\}
 
-图片使用 Markdown 语法，路径同样相对于当前文件：
+用 Markdown 语法插入图片时，路径也相对于当前文件。
 
 ```mdx
 ![项目的预览界面](./images/preview.png)
 ```
 
-方括号内是替代文本，供屏幕阅读器读取，图片无法加载时也会显示这段文字。
+方括号内是图片的替代文本。屏幕阅读器会读出这段文字，浏览器在图片加载失败时也会显示它。
 
-## public 目录 \{#public\}
+## 引用式链接 \{#reference-links\}
 
-`public/` 用于存放固定地址的文件，例如标签页图标、字体和其他系统引用的图片。`public/logo.svg` 对应的地址是 `/logo.svg`，文件原样复制到输出目录。引用这些文件时使用根路径写法，例如 `/logo.svg`。
+如果文章多次引用同一个地址，可以给这个地址起个名字。例如，用 `guide` 引用安装指南。
 
-随页面引用的图片建议放在 `content/` 中，这类资源会经过构建处理，见下一节。
+```md
+[下载指南][guide]
+
+[guide]: ./guide.pdf
+```
+
+图片也支持这种写法。Phyllo 只检查正文用到的定义，并发布对应的附件。同一个名称定义多次时，以第一条为准。
+
+## `public/` 目录 \{#public\}
+
+把需要固定地址的文件放在 `public/` 中，例如标签页图标、字体和其他系统引用的图片。Phyllo 会将这些文件原样复制到输出目录。引用时，请使用从站点根路径开始的地址。例如，`public/logo.svg` 的地址是 `/logo.svg`。
+
+建议将文章引用的图片放在 `content/` 中，详见 [资源如何构建](#assets)。
+
+## 发布其他目录中的文件 \{#static\}
+
+用 `static` 可以直接发布其他项目的构建产物，无需先把文件复制到 `public/`。
+
+假设演示项目 `demo/` 与文档站目录同级。预览或构建文档站前，在文档站根目录运行以下命令。Bun 会将演示页面和它引用的脚本打包到 `../demo/dist/`。
+
+```sh
+bun build ../demo/index.html --outdir ../demo/dist
+```
+
+在文档站的 `phyllo.config.ts` 中，将 `../demo/dist/` 映射到 `/demo/`。
+
+```ts
+static: {
+  '/demo/': '../demo/dist',
+},
+```
+
+预览时，访问 `/demo/index.html` 即可打开演示页面。构建时，Phyllo 默认将这些文件原样复制到文档站的 `dist/demo/`。演示页面中的相对引用仍然有效。
+
+开发期间，如果 `public/` 或 `static` 映射目录中的文件发生变化，已打开的 Phyllo 页面会自动整页刷新。Phyllo 会原样提供静态 HTML 文件。如果直接打开这类文件，请手动刷新。
+
+路径规则见 [站点配置参考](../reference/configuration.mdx#static)。
 
 ## 资源如何构建 \{#assets\}
 
-相对路径引用的图片和附件会随页面一起构建：
+使用 Markdown 语法和相对路径引用图片或附件时，Phyllo 会随页面一起发布这些文件。
 
-- 文件复制到输出目录，文件名带有内容哈希，便于浏览器长期缓存。
-- 页面中的引用被改写为新地址。
-- 同一份文件在多处引用时共用同一个副本。
+- Phyllo 将文件复制到输出目录，并在文件名中加入内容哈希，便于浏览器长期缓存。
+- Phyllo 将页面中的引用改写为新地址。
+- 多处引用同一个文件时，Phyllo 只保留一个副本。
 
-引用路径相对于源文件所在的目录。移动文章时需要连同资源一起移动，或者同步修改引用。组件中也可以直接导入资源，打包流程会处理这些引用。
+引用路径相对于源文件所在的目录。移动文章时需要连同资源一起移动，或者同步修改引用。
 
-地址固定且不需要页面引用的文件，放在 `public/` 中。
+直接在 HTML 或 JSX 中写 `<img src="./images/preview.png" />` 时，浏览器会按页面地址解析路径。要让 Phyllo 随组件一起发布图片，可以 [用 `import` 导入图片](../themes/development.mdx#styles-and-interaction)。
 
 ## 链接检查 \{#link-checks\}
 
-以下情况会导致构建失败：
+Phyllo 会检查 Markdown 中的相对链接和图片路径。以下情况会导致构建失败。
 
+- 相对链接找不到对应的文章，且原地址没有配置重定向。隐藏文件和隐藏目录中的文章不会生成页面。
 - 相对链接指向内容目录之外的文件。
-- 同一页面内出现重复的标题锚点。
 - 引用的图片或其他资源文件不存在。
 
-其他构建错误见 [故障排查](../about/troubleshooting.mdx)。
+Phyllo 会原样保留以 `/` 开头的地址。直接写在 HTML 或 JSX 的 `href` 和 `src` 属性中的地址也会保留。Phyllo 不检查这些地址对应的页面或文件是否存在。
+
+如果同一页中有 [重复的锚点](../about/troubleshooting.mdx#duplicate-anchor)，构建就会失败。Phyllo 不检查链接指向的锚点是否存在。遇到链接错误时，请查阅 [故障排查](../about/troubleshooting.mdx#broken-links)。
 
 页面顶部信息的写法见 [页面信息](./frontmatter.mdx)。
