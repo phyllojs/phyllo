@@ -280,7 +280,7 @@ function decodePath(pathname: string): string | undefined {
  *
  * @param options - 开发服务器选项。
  */
-async function startServer(directory: string, options: DevOptions) {
+async function startServer(options: DevOptions) {
   const watchers = new Map<string, ReturnType<typeof watch>>();
   const entryDir = join(ROOT, '.phyllo', 'dev');
   const reloadEntry = join(entryDir, 'reload.ts');
@@ -673,7 +673,7 @@ async function startServer(directory: string, options: DevOptions) {
   async function rebuild() {
     const previous = state.build;
     const previousDirectories = sources?.staticDirectories;
-    const next = await createBuild(directory, {
+    const next = await createBuild(ROOT, {
       development: true,
       previous,
       onSources(next) {
@@ -821,7 +821,7 @@ async function startServer(directory: string, options: DevOptions) {
 }
 
 if (import.meta.main) {
-  const [, , directory, rawOptions] = argv;
+  const [, , rawOptions] = argv;
 
-  await startServer(directory!, JSON.parse(rawOptions!));
+  await startServer(JSON.parse(rawOptions!));
 }
