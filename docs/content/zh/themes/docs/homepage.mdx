@@ -1,16 +1,18 @@
 # 自定义首页 \{#homepage\}
 
-首页默认显示站点名称、描述和第一篇文章的入口。介绍区可以单独设置文案和图片，下方可以显示功能说明。这些内容与导航一样，配置在首页文件的 frontmatter 中。
+首页介绍区默认显示站点名称和描述。配置侧栏后，介绍区还会显示一个按钮，指向第一篇文章。
 
-单语言文档的首页是 `content/index.mdx`。根文件声明 `locales` 后，首页配置写在各语言目录中，例如 `content/zh/index.mdx`。此时根文件只保存公共主题配置，不显示首页内容，见 [多语言文档](./languages.mdx)。
+你可以在首页的 frontmatter 中修改介绍文字、添加图片和功能说明，也可以直接编写首页正文。
+
+站点首页是 `content/index.mdx`。[多语言文档](./languages.mdx) 还可以在各语言目录中分别设置首页，例如 `content/zh/index.mdx`。下面的配置适用于站点首页和各语言首页。
 
 ## 默认首页 \{#default-home-page\}
 
-首页文件只有 frontmatter 时，主题显示默认介绍区。省略 `hero.title` 或 `hero.description` 时，对应内容使用站点配置中的 `title` 或 `description`。未配置站点名称时，标题使用界面语言中的「文档」。
+首页文件只有 frontmatter 时，主题显示默认介绍区。如果省略 `hero.title` 或 `hero.description`，主题会使用站点配置中的 `title` 或 `description`。如果没有设置站点名称，主题会用当前界面语言显示「文档」。
 
 ## 介绍区 \{#hero\}
 
-`hero` 用于设置介绍区，与 `nav` 和 `links` 同级：
+用 `hero` 设置介绍区。这个字段与 `nav` 和 `links` 同级。
 
 ```yaml
 hero:
@@ -21,13 +23,17 @@ hero:
       href: /getting-started
 ```
 
-`actions` 中每项使用 `label` 和 `href`。省略时主题生成默认入口，指向第一个侧栏章节的第一篇文章。设置 `actions: []` 可以隐藏所有入口。
+`actions` 中的每个按钮都需要 `label` 和 `href`。省略 `actions` 时，主题会生成默认按钮，指向第一个侧栏章节的第一篇文章。设置 `actions: []` 可以隐藏所有按钮。
 
-`hero.title` 和 `hero.description` 只影响首页介绍区。浏览器标题和 HTML 描述标签仍来自站点配置和页面信息。
+`hero.title` 和 `hero.description` 只影响介绍区。
+
+站点首页和语言首页都优先使用 frontmatter 中的 `title` 作为浏览器标题。省略该字段时，主题会使用站点名称。如果也没有设置站点名称，主题会用当前界面语言显示「文档」。首页正文的一级标题不影响浏览器标题。
+
+主题优先使用页面的 `description` 生成 HTML 描述标签。省略该字段时，主题会使用站点描述。
 
 ## 右侧图片 \{#image\}
 
-图片放在 `public/preview.png`，通过 `hero.image` 引用：
+将图片放在 `public/preview.png`，通过 `hero.image` 引用。
 
 ```yaml
 hero:
@@ -42,7 +48,7 @@ hero:
 
 ## 功能说明 \{#features\}
 
-`features` 与 `hero` 同级，每项填写标题和说明：
+`features` 与 `hero` 同级。请为每项功能填写标题和说明。
 
 ```yaml
 features:
@@ -56,7 +62,7 @@ features:
 
 ## 用正文替换默认首页 \{#custom-body\}
 
-在首页文件结束的 `---` 之后编写正文，主题使用正文替换介绍区和功能说明。顶栏仍然保留：
+在首页 frontmatter 结尾的 `---` 后写入正文，即可替换介绍区和功能说明。主题会保留顶栏。
 
 ```md
 # 我的项目 \{#my-project\}
@@ -70,7 +76,7 @@ features:
 
 ## 组合主题组件 \{#compose-a-home-page\}
 
-需要保留默认介绍区并追加内容时，可以导入主题导出的组件。保留首页文件的 frontmatter，正文如下：
+要保留默认介绍区并添加其他内容，可以使用主题提供的组件。保留首页的 frontmatter，在正文中写入以下内容。
 
 ```mdx
 import { Features, Hero } from 'phyllo-theme-docs';
@@ -84,9 +90,9 @@ import { Features, Hero } from 'phyllo-theme-docs';
 在这里补充项目内容，也可以导入自己的交互组件。
 ```
 
-`Hero` 和 `Features` 分别显示配置中的介绍区和功能说明。它们之后的正文排在整个介绍区下方。
+`Hero` 和 `Features` 分别读取当前页的 `hero` 和 `features`。把组件写在哪个位置，对应的内容就显示在哪里。
 
-右侧区域需要自定义内容时，将内容写在 `Hero` 标签内：
+要自定义介绍区右侧的内容，请将内容写在 `Hero` 标签内。
 
 ```mdx
 import { Hero } from 'phyllo-theme-docs';

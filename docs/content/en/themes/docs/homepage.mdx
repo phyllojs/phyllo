@@ -1,76 +1,86 @@
-# Customizing the home page \{#homepage\}
+---
+description: Customize the documentation homepage with a title, image, actions, and features, or compose your own page in MDX.
+---
 
-By default the home page shows the site name, the description, and an action to the first article. The hero section can have its own text and image, and feature descriptions can appear below it. Like navigation, these settings go in the frontmatter of the home page file.
+# Customize the homepage \{#homepage\}
 
-On a single-language site, the home page is `content/index.mdx`. Once the root file declares `locales`, home page settings go in each language directory, for example `content/zh/index.mdx`. The root file then holds only shared theme configuration and shows no home page content, see [Multilingual docs](./languages.mdx).
+By default, the hero displays the site title and description. If you set up a sidebar, the hero also includes a button that opens the first article.
 
-## Default home page \{#default-home-page\}
+Use frontmatter to change the text, add an image, or list features. You can also write your own homepage content.
 
-When the home page file has only frontmatter, the theme shows the default hero section. When `hero.title` or `hero.description` is omitted, that content falls back to `title` or `description` in the site configuration. When no site name is configured, the title falls back to the word for "docs" in the interface language.
+Define the root homepage in `content/index.mdx`. [Multilingual sites](./languages.mdx) can also have a homepage in each language directory, such as `content/en/index.mdx`. The same settings work for both.
 
-## Hero section \{#hero\}
+## Default homepage \{#default-home-page\}
 
-`hero` configures the hero section and sits alongside `nav` and `links`:
+If the homepage contains only frontmatter, the theme displays the default hero. When you omit `hero.title` or `hero.description`, the theme uses the corresponding site setting, `title` or `description`. Without a site title, the heading defaults to **Documentation** in the interface language.
+
+## Hero \{#hero\}
+
+Set `hero` at the same level as `nav` and `links`.
 
 ```yaml
 hero:
   title: My project docs
-  description: Start with setup, then work through how to use the project.
+  description: Set up your environment and learn how to use the project.
   actions:
     - label: Start reading
       href: /getting-started
 ```
 
-Each entry in `actions` uses `label` and `href`. When omitted, the theme generates a default action that points to the first article in the first sidebar section. Set `actions: []` to hide all actions.
+Each entry in `actions` takes a `label` and an `href`. If you omit `actions`, the theme adds a button that opens the first article in the first sidebar section. Set `actions: []` to hide all buttons.
 
-`hero.title` and `hero.description` only affect the hero section on the home page. The browser title and the HTML description tag still come from the site configuration and page info.
+`hero.title` and `hero.description` affect only the hero.
 
-## Image on the right \{#image\}
+On both the root homepage and language homepages, the theme uses `title` from frontmatter for the browser tab. If you omit `title`, the theme uses the site title or, if that’s missing, the localized word **Documentation**. A level-one heading in the body doesn’t affect the tab title.
 
-Put the image in `public/preview.png` and reference it with `hero.image`:
+The HTML description comes from the page’s `description` or, if omitted, the site description.
+
+## Hero image \{#image\}
+
+Put the image in `public/preview.png` and reference it in `hero.image`.
 
 ```yaml
 hero:
   image:
     src: /preview.png
-    alt: A preview of the project interface
+    alt: Project preview
 ```
 
-`src` is the image address and `alt` is the alternative text. On desktop the image sits to the right of the text, and on narrow screens it moves above the title. When no image is given, the hero section is centered and no empty space is kept.
+`src` specifies the image URL and `alt` supplies alternative text. On desktop, the image appears to the right of the text. On narrow screens, it moves above the title. Without an image, the theme centers the hero and leaves no empty space for it.
 
-The favicon is set through `head.link` in the site configuration, independent of the hero image, see [Site configuration](../../guide/configuration.mdx#head).
+Set the favicon separately with `head.link` in the [site configuration](../../guide/configuration.mdx#head).
 
-## Feature descriptions \{#features\}
+## Features \{#features\}
 
-`features` sits alongside `hero`, and each entry has a title and a description:
+Add `features` alongside `hero`. Give each feature a title and a description.
 
 ```yaml
 features:
   - title: Installation
-    description: Set up the environment and start your first site.
+    description: Set up your environment and start your first site.
   - title: Writing
-    description: Record how the project works in MDX.
+    description: Document your project with MDX.
 ```
 
-Feature descriptions appear below the hero section, in array order. When `features` is omitted, the section does not appear.
+The theme lists features below the hero in the order you define them. Omit `features` to hide the section.
 
-## Replacing the default home page with a body \{#custom-body\}
+## Replace the default homepage \{#custom-body\}
 
-Write a body after the closing `---` of the home page file, and the theme replaces the hero section and feature descriptions with that body. The top bar stays:
+Write content after the closing `---` in the homepage file to replace the hero and features. The top bar stays in place.
 
 ```md
 # My project \{#my-project\}
 
-This page explains what the project is for.
+Explain what your project does here.
 
 [Start reading](/getting-started)
 ```
 
-The home page `nav` and `links` still apply, no need to set them up again.
+The homepage’s `nav` and `links` still apply.
 
-## Composing theme components \{#compose-a-home-page\}
+## Combine theme components \{#compose-a-home-page\}
 
-When you want to keep the default hero section and add content after it, import the components the theme exports. Keep the frontmatter of the home page file, and write a body like this:
+To keep the default hero and add your own content, import the components from the theme. Keep the existing frontmatter and use the following MDX for the body.
 
 ```mdx
 import { Features, Hero } from 'phyllo-theme-docs';
@@ -79,23 +89,23 @@ import { Features, Hero } from 'phyllo-theme-docs';
 
 <Features />
 
-## See an example \{#example\}
+## An example \{#example\}
 
-Add project content here, and you can also import your own interactive components.
+Add details about your project here or import an interactive component.
 ```
 
-`Hero` and `Features` render the hero section and feature descriptions from the configuration. Any body after them is placed below the whole hero section.
+`Hero` reads `hero` from the current page, and `Features` reads `features`. Place each component where you want its content to appear.
 
-When the area on the right needs custom content, write the content inside the `Hero` tag:
+To customize the area on the right, put content inside `Hero`.
 
 ```mdx
 import { Hero } from 'phyllo-theme-docs';
 
 <Hero>
-  <img src="/preview.png" alt="A preview of the project interface" />
+  <img src="/preview.png" alt="Project preview" />
 </Hero>
 ```
 
-Content inside the tag replaces `hero.image`.
+The content between the tags takes the place of `hero.image`.
 
-Once the home page is set up, continue with [Page layouts](./layout.mdx).
+Next, explore [Page layouts](./layout.mdx).
