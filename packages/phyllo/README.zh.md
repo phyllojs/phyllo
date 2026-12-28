@@ -6,7 +6,7 @@
 
 ## 安装
 
-需要 Bun 1.4 或更高版本。
+需要 Bun 1.5 或更高版本。
 
 ```sh
 bun add phyllo react react-dom
@@ -14,7 +14,7 @@ bun add phyllo react react-dom
 
 ## 使用
 
-在 Phyllo 渲染的组件中调用 Hooks：
+在 Phyllo 渲染的组件中调用 Hook。
 
 ```tsx
 import { usePage } from 'phyllo';
@@ -26,8 +26,6 @@ export function PageTitle() {
 }
 ```
 
-可用的 Hooks：
-
 | Hook               | 返回内容                                           |
 | ------------------ | -------------------------------------------------- |
 | `useSite()`        | 站点信息                                           |
@@ -36,16 +34,16 @@ export function PageTitle() {
 | `usePages()`       | 文章元数据，不含正文                               |
 | `useSearch()`      | 本地查询函数，调用后返回 `Promise<SearchResult[]>` |
 
-包中也导出站点、页面和搜索的类型定义。主题在 `<head>` 中渲染本包导出的 `HeadResources`，输出主题样式、页面数据、客户端脚本和 `head` 配置标签。`phyllo/render` 由生成代码使用，主题不需要导入。
+在主题的 `<head>` 中渲染 `HeadResources`，引入样式和脚本，写入页面资源信息和 `head` 中配置的标签。
 
 ## TypeScript
 
-CSS 导入的类型声明由 `phyllo/client` 提供。在主题 tsconfig 的 `types` 中加入：
+`phyllo/client` 提供 Markdown、MDX、CSS 和图片的导入类型。站点和主题模板已在 `tsconfig.json` 中启用它。
 
 ```json
 {
   "compilerOptions": {
-    "types": ["phyllo/client"]
+    "types": ["bun", "phyllo/client"]
   }
 }
 ```

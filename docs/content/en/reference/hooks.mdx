@@ -1,12 +1,16 @@
+---
+description: Read site settings, page metadata, frontmatter, and search results in React themes and MDX components with Phyllo hooks.
+---
+
 # Hooks reference \{#hooks-reference\}
 
-Hooks read site data, page data, and search results in React components. These functions all come from `phyllo` and work in themes and MDX components.
+Import hooks from `phyllo` to read site settings, page data, and search results in React components. You can use them in themes and MDX components.
 
-Plain Markdown articles do not need these APIs. A Hook must be called at the top level of a component or a custom Hook. It cannot go inside a conditional branch, a loop, or an event callback.
+Plain Markdown articles don’t need these APIs. Call hooks at the top level of a component or a custom hook. Keep them out of conditionals, loops, and event handlers.
 
-## useSite \{#use-site\}
+## `useSite` \{#use-site\}
 
-Read the shared site information:
+Use `useSite()` to read settings shared by all pages.
 
 ```tsx
 import { useSite } from 'phyllo';
@@ -17,13 +21,15 @@ export function SiteName() {
 }
 ```
 
-It returns `SiteData` with optional `title`, `description`, and `lang`. `search` is a boolean. `site.lang` comes from `lang` in the site configuration and is `undefined` when that field is not set. `site.search` being `true` means the site generates a local search index, and does not mean the theme shows a search entry.
+`useSite()` returns `SiteData`. The `title`, `description`, and `lang` fields are `undefined` when omitted.
 
-`useSite()` only returns the shared data from the site configuration. Themes read custom fields such as the navigation and home page content from the home page frontmatter. Those fields do not appear here.
+The type marks `search` as optional, but Phyllo supplies a Boolean at runtime indicating whether it generates a local search index. The theme decides whether to show a search control.
 
-## usePage \{#use-page\}
+`useSite()` returns only public data from the site configuration. For custom settings such as navigation, themes read the homepage’s frontmatter.
 
-Read the current page:
+## `usePage` \{#use-page\}
+
+Use `usePage()` to read metadata for the current page.
 
 ```tsx
 import { usePage } from 'phyllo';
@@ -34,27 +40,27 @@ export function CurrentPage() {
 }
 ```
 
-| Field         | Type                      | Description                                               |
-| ------------- | ------------------------- | --------------------------------------------------------- |
-| `url`         | `string`                  | Page URL, for example `/guide/start`                      |
-| `title`       | `string`                  | Frontmatter title, first level-1 heading, or file name    |
-| `description` | `string` or `undefined`   | Description of the current page, without the site default |
-| `filePath`    | `string` or `undefined`   | Source file path relative to the content directory        |
-| `frontmatter` | `Record<string, unknown>` | Configuration of the page being rendered                  |
-| `hasContent`  | `boolean`                 | Whether the source file contains body syntax              |
+| Field         | Type                      | Description                                            |
+| ------------- | ------------------------- | ------------------------------------------------------ |
+| `url`         | `string`                  | Page URL, such as `/guide/start`                       |
+| `title`       | `string`                  | [Page title](./configuration.mdx#metadata)             |
+| `description` | `string` or `undefined`   | The page’s own description, excluding the site default |
+| `filePath`    | `string` or `undefined`   | Source file path relative to the content directory     |
+| `frontmatter` | `Record<string, unknown>` | Frontmatter of the page being rendered                 |
+| `hasContent`  | `boolean`                 | Whether the source file contains body content          |
 
-`hasContent` ignores whitespace, comments, reference definitions, and standalone imports and exports. Images, code blocks, JSX, and expressions count as the body. It does not check whether components display content after they run.
+`hasContent` ignores whitespace, comments, reference definitions, and standalone imports and exports. Images, code blocks, JSX, and expressions count as body content. Phyllo checks the source syntax without evaluating whether a component renders anything visible.
 
-For the default root home page that has no source file, the fields are:
+If there’s no source file for the root homepage, Phyllo supplies these defaults.
 
 - `filePath` is `undefined`.
 - `title` is an empty string.
 - `frontmatter` is `{}`.
 - `hasContent` is `false`.
 
-## useFrontmatter \{#use-frontmatter\}
+## `useFrontmatter` \{#use-frontmatter\}
 
-Read the frontmatter of the page being rendered. It returns an empty object when the page has no frontmatter:
+`useFrontmatter()` returns the current page’s frontmatter, or an empty object if the page has none.
 
 ```tsx
 import { useFrontmatter } from 'phyllo';
@@ -65,11 +71,13 @@ export function Summary() {
 }
 ```
 
-The type argument provides editor hints and does not perform runtime validation. You can get the frontmatter of other pages through `usePages()`. When called inside a snippet, it reads the host page, and the snippet's own fields are read from `frontmatter` in the body. For the syntax, see [Page metadata](../guide/frontmatter.mdx#read-in-content).
+The type parameter provides editor hints without validating values at runtime. Use `usePages()` to access other pages’ frontmatter.
 
-## usePages \{#use-pages\}
+Inside an imported snippet, `useFrontmatter()` reads the host page’s fields. To read the snippet’s own fields, use its [`frontmatter` object](../guide/frontmatter.mdx#read-in-content).
 
-Read the metadata list of all source pages:
+## `usePages` \{#use-pages\}
+
+`usePages()` returns metadata for every page that has a source file.
 
 ```tsx
 import { usePages } from 'phyllo';
@@ -91,44 +99,62 @@ export function GuideLinks() {
 }
 ```
 
-It returns a read-only `ContentPage[]` with the same fields as `PageData`. `filePath` is always present, and `url` comes from the generated page URL. The list includes home pages that have a source file and does not create extra entries for redirects or the default home page without a source file. When a URL that has a source file is redirected, its metadata is still kept.
+The return value is a read-only `ContentPage[]` with the same fields as `PageData`. Every entry has a `filePath`, and `url` is one of the generated article URLs.
 
-Themes do their own directory filtering and use `page.filePath` to check directory boundaries. For example, `startsWith('en/')` does not match `english/`.
+The list includes homepages and redirected pages that have source files. Redirect rules alone don’t add entries, and the default homepage is absent if it has no source file.
 
-This Hook does not load page bodies. Themes can sort the list themselves, and the order in the docs navigation does not change the original list.
+Page metadata loads with the [entry script](../about/faq.mdx#client-scripts). `usePages()` reads this list directly without fetching article bodies.
 
-`.phyllo/types.d.ts` provides type hints that cover page URLs and content directories. Phyllo generates this file, and the dev server and the build update it automatically. To update it on its own, run `phyllo sync` in the site root. For usage, see [Syncing type declarations](./cli.mdx#sync).
+Themes can filter and sort the list. Changing the order of links in the navigation leaves the original list unchanged.
 
-## useSearch \{#use-search\}
+When filtering `page.filePath` by directory, include the trailing slash to match a complete directory name. For example, `startsWith('en/')` excludes `en-other/`.
 
-`useSearch()` returns the query function. It sets up no subscription and loads no index:
+Phyllo generates `.phyllo/types.d.ts` with type hints for page URLs and content directories. Preview and build update this file automatically. To update it separately, run `phyllo sync` from the site root. See [Sync type declarations](./cli.mdx#sync).
 
-```ts
-const search = useSearch();
+## `useSearch` \{#use-search\}
 
-const results = await search('MDX', {
-  directory: 'en',
-  limit: 20,
-});
+`useSearch()` returns a query function. This component calls the hook at the top level and waits for a click to search the `en` directory. It prints up to five matches for **MDX** in the browser console.
+
+```tsx
+import { useSearch } from 'phyllo';
+
+export function SearchButton() {
+  const search = useSearch();
+
+  async function handleClick() {
+    const results = await search('MDX', { directory: 'en', limit: 5 });
+    console.table(results);
+  }
+
+  return (
+    <button type="button" onClick={handleClick}>
+      Search for MDX
+    </button>
+  );
+}
 ```
 
-A query returns `Promise<SearchResult[]>`. The theme manages loading states, error display, retries, input debouncing, and discarding stale results. For a complete search component example, see [Search](../themes/search.mdx).
+The query returns a `Promise<SearchResult[]>`. The theme handles loading indicators, error messages, retries, input debouncing, and stale results. See [Add local search to a theme](../themes/search.mdx) for a complete component.
 
-The options are:
+| Option      | Default     | Description                                                                                         |
+| ----------- | ----------- | --------------------------------------------------------------------------------------------------- |
+| `directory` | `undefined` | Restricts results to this content directory and its descendants. Omit it to search the entire site. |
+| `limit`     | `20`        | Maximum number of results. Must be a positive integer.                                              |
 
-| Option      | Default     | Description                                                                                                 |
-| ----------- | ----------- | ----------------------------------------------------------------------------------------------------------- |
-| `directory` | `undefined` | Return only pages under this content directory and all its subdirectories. When omitted, search all content |
-| `limit`     | `20`        | Maximum number of results, must be a positive integer                                                       |
+Use a path relative to the content directory for `directory`. Omit leading and trailing slashes and use the original characters without URL encoding. For example, `en` matches `en/guide` but excludes `english`. Passing `/en/` returns no results. Passing an empty string searches the entire site.
 
-`directory` matches by directory boundary. Passing `en` matches `en/guide/x` and does not match `english`.
+Each result has the type `SearchResult`.
 
-The argument is a folder path relative to the content directory, for example `en/guide`. Paths have no leading or trailing slash and are not URL-encoded.
+| Field     | Type       | Description                                                |
+| --------- | ---------- | ---------------------------------------------------------- |
+| `url`     | `string`   | Page URL, including an anchor for section results          |
+| `title`   | `string`   | Page title                                                 |
+| `heading` | `string`   | Section heading, or an empty string for page-level results |
+| `snippet` | `string`   | Excerpt from the body, which can be empty                  |
+| `terms`   | `string[]` | Matched query terms the theme can highlight                |
 
-The directories in a multilingual site depend on the theme. For example, when page URLs start with `/en`, pass `directory: 'en'`. The core does not detect languages and only filters by directory.
+The `terms` array preserves the reader’s original search terms, even for prefix matches and spelling corrections. For example, if a search for `部` finds `部署`, `terms` is `['部']`. A result can have a snippet with no text to highlight.
 
-Each result contains `url`, `title`, `heading`, `snippet`, and `terms`. `url` can include a section anchor, `heading` and `snippet` can be empty strings, and `terms` are plain text words you can use for highlighting.
+The browser loads the index on the first nonempty query. If local search is off or the query is empty or contains only whitespace, the function returns an empty array without loading the index.
 
-An empty string query means no search, and queries also return empty results when local search is off. Neither case loads the index. When arguments are invalid or loading the index or running the query fails, the query rejects the promise. Search only runs in the browser.
-
-The framework provides the local search query, and the theme owns the input, the popup, the result styles, and the interface states.
+The function validates `limit` first. The promise rejects if `limit` isn’t a positive integer, the index fails to load, or the query fails.
