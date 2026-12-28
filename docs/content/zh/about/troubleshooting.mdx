@@ -1,120 +1,209 @@
 # 故障排查 \{#troubleshooting\}
 
-构建或预览出错时，先看终端输出的报错原文。本页按报错原因、常见现象和提问方式整理排查顺序。问题不在其中时，可以在 [仓库](https://github.com/phyllojs/phyllo/issues) 中提交 Issue。
+构建或预览出错时，先用终端中的英文报错搜索本页。如果终端没有报错，请根据现象查阅 [预览异常](#preview)、[搜索异常](#search) 或 [部署异常](#deployment)。
 
 ## 构建报错 \{#build-errors\}
 
-终端会指出报错涉及的文件和字段。下面按报错原文说明原因和处理方式。
+### 找不到核心包 \{#missing-core\}
+
+`Cannot find @phyllo/core in /path/to/site.`
+
+先确认报错中的目录是目标站点的根目录，再在该目录中运行 `bun install`。如果你手动创建了站点，但尚未声明核心包，请运行 `bun add --dev @phyllo/core`。
 
 ### 找不到配置文件 \{#missing-config\}
 
-终端提示 `Missing /path/to/site/phyllo.config.ts. Run phyllo init first.` 时，当前目录不是站点根目录或尚未初始化。消息中的路径是命令实际查找的位置，切换到包含 `phyllo.config.ts` 的目录，或者运行 `phyllo init`。
+`Missing /path/to/site/phyllo.config.ts. Run phyllo init first.`
+
+报错中的路径是命令查找配置文件的位置。请切换到包含 `phyllo.config.ts` 的目录。如果尚未创建站点，请运行 `phyllo init`。
 
 ### 组件没有导入 \{#missing-import\}
 
-终端提示 `Expected component ... to be defined: you likely forgot to import, pass, or provide it.` 时，文章里使用了没有导入的组件。在文件顶部补上 `import` 语句，写法见 [文章写作](../guide/writing.mdx#components)。
+`Expected component ... to be defined: you likely forgot to import, pass, or provide it.`
+
+文章使用了未导入的组件。请在文件顶部补上 `import` 语句，写法见 [文章写作](../guide/writing.mdx#components)。
 
 ### 主题没有安装 \{#theme-not-found\}
 
-终端提示 `Cannot resolve theme "xxx". Install it in the site's package.json.` 时，`theme` 填写的包名没有安装。核对包名，并在站点目录运行 `bun install`。
+`Cannot resolve theme "xxx". Install it in the site's package.json.`
+
+先核对 `phyllo.config.ts` 中的 `theme` 与主题包名是否一致。
+
+如果站点的 `package.json` 已声明该主题，在站点目录运行 `bun install`。如果尚未声明，请先 [安装 npm 主题](../themes/installation.mdx#npm-themes) 或 [接入本地主题](../themes/installation.mdx#local-themes)。
 
 ### 页面地址冲突 \{#route-conflict\}
 
-终端提示 `Duplicate content route /guide: guide.md and guide.mdx` 时，两个源文件生成了同一个地址，例如 `guide.md` 与 `guide.mdx`，或 `guide.mdx` 与 `guide/index.mdx`。消息中列出冲突地址和涉及的源文件，删除其中一个文件或修改文件名。
+`Duplicate content route /guide: guide.md and guide.mdx`
+
+两个源文件生成了同一个地址，例如 `guide.md` 与 `guide.mdx`，或 `guide.mdx` 与 `guide/index.mdx`。消息中列出冲突地址和涉及的源文件。请删除其中一个文件或修改文件名。
+
+`Route /guide generates /guide.html, which is also a route.`
+
+已有页面或重定向占用了 `/guide` 的输出文件地址。检查是否存在 `guide.html.mdx` 或以 `/guide.html` 为来源的重定向，修改其中一个地址。
 
 ### 侧栏链接无效 \{#link-not-found\}
 
-终端提示 `Sidebar article not found: /xxx` 时，侧栏条目指向了不存在的页面。核对首页 frontmatter 中的 `href`，或者补上对应页面。普通 `nav.href` 链接只校验地址形式，不检查页面是否存在。
+`Sidebar article not found: /xxx`
+
+侧栏条目指向了不存在的页面。请核对首页 frontmatter 中的 `href`，或者补上对应页面。对于普通的 `nav.href` 链接，主题只校验地址格式，不检查页面是否存在。
 
 ### 语言字段缺失或重复 \{#locale-fields\}
 
-终端提示 `Locale /xxx/ requires lang and label.` 或 `Duplicate locale language: zh-CN.` 时，`locales` 的条目缺少 `lang` 或 `label`，或者两种语言用了同一个语言标签。补上字段，并保证标签不重复。
+`Locale /xxx/ requires lang and label.`
+
+`locales` 中的每一项都需要 `lang` 和 `label`。请补上缺少的字段。
+
+`Duplicate locale language: zh-CN.`
+
+两个条目使用了同一个语言标签。请为每种语言指定唯一的标签。
 
 ### 语言标签无效 \{#invalid-lang\}
 
-终端提示 `Invalid language tag: xxx.` 时，`lang` 不是合法的语言标签。改成 `zh-CN`、`en` 这类写法。
+`Invalid language tag: zh_CN.`
+
+请检查站点配置中的 `lang`。如果配置多语言后出现 `invalid language tag`，还要检查站点首页 `locales` 下的 `lang`。语言和地区之间使用连字符，例如 `zh-CN`。
+
+### 语言范围重叠 \{#locale-overlap\}
+
+`Locale ranges cannot overlap: /zh/ and /zh/cn/.`
+
+两个 [语言范围](../themes/docs/languages.mdx#locales) 发生重叠。要为不同地区分别提供文档，可以使用 `/zh-cn/` 和 `/zh-tw/` 这样的平级目录。
+
+### 语言首页地址冲突 \{#locale-home-conflict\}
+
+`Locale /en/ conflicts with en.mdx. Use en/index.mdx for the locale home page.`
+
+`content/en.mdx` 占用了 [英文首页](../themes/docs/languages.mdx#locales) 的地址 `/en`。要保留这个地址，请把文件移到 `content/en/index.mdx`。如果是普通文章，请改名并更新指向它的链接。
 
 ### 锚点重复 \{#duplicate-anchor\}
 
-终端提示 `Duplicate anchor #xxx in /url` 时，同一页面出现两个相同的锚点。修改其中一个 `\{#anchor\}`。
+`Duplicate anchor #install in /guide`
+
+页面 `/guide` 中有多个元素使用了 `id="install"`。检查正文、导入的 MDX 片段和组件。给冲突的标题 [指定不同的锚点](../guide/writing.mdx#anchors)，或修改组件输出的 `id`。
+
+如果同一页多次引用带标题的片段，可以把标题移到正文中，只复用标题下的内容。
 
 ### 重定向地址无效 \{#invalid-redirect\}
 
-终端提示 `Invalid redirect route: /x/. Use / or an encoded /directory URL without a trailing slash.` 时，重定向的源地址写法有误。除根路径 `/` 外，地址以 `/` 开头、不带尾斜杠。
+`Invalid redirect route: /x/. Use / or an encoded /directory URL without a trailing slash.`
+
+检查 [重定向规则](../reference/configuration.mdx#redirects) 中的来源和目标。这里应将 `/x/` 改为 `/x`。
 
 ### 重定向目标不存在 \{#redirect-target\}
 
-终端提示 `Redirect destination does not exist: /x` 时，重定向的目标页面不存在。补上页面文件，或者修改目标地址。
+`Redirect destination does not exist: /x`
+
+重定向的目标页面不存在。补上页面文件，或者修改目标地址。
 
 ### 重定向循环 \{#redirect-cycle\}
 
-终端提示 `Redirect cycle starting at /x.` 时，重定向规则互相指向，形成循环。检查 `redirects` 中的规则链。
+`Redirect cycle starting at /x.`
+
+重定向规则互相指向，形成循环。检查 `redirects` 中的规则链。
 
 ### 链接或资源缺失 \{#broken-links\}
 
-终端提示 `Invalid content link: filePath: url` 或 `Cannot find asset: filePath: url` 时，链接或图片指向不存在的文件。核对相对路径，移动文章时把资源一起移动。
+`Cannot find page: index.mdx: ./install.mdx`
+
+`index.mdx` 中的链接找不到目标页面。请检查目标文件的相对路径和扩展名。隐藏文件和隐藏目录中的文章可以导入，但不会生成页面。
+
+`Cannot find asset` 表示找不到图片或附件。`Invalid content link` 表示链接路径中的 URL 编码有误。报错信息会列出引用所在的文件和链接地址，路径中的中文和空格会显示为 URL 编码。
+
+### 找不到静态目录 \{#missing-static-directory\}
+
+`Static directory not found: /path/to/demo/dist`
+
+指定的目录不存在，或该路径指向文件。以 `phyllo.config.ts` 所在目录为起点，核对 [`static`](../guide/links-and-assets.mdx#static) 的相对路径。如果映射的是另一个项目的构建产物，先构建那个项目。
+
+### 静态文件地址冲突 \{#static-conflict\}
+
+`Static file conflicts at /guide.html`
+
+多个文件或页面占用了同一个地址。例如，`content/guide.mdx` 会生成 `guide.html`，此时不能再发布 `public/guide.html`。根据报错中的文件路径，修改文件名或 `static` 的映射前缀。
 
 ### 构建输入位于输出目录内 \{#input-in-outdir\}
 
-终端提示 `Build input must not be inside the output directory: /path` 时，导入的文件位于输出目录内，构建清理输出目录时会删除它，因此直接报错。把源文件移出输出目录，或者修改站点配置中的 `outdir`。
+`Build input must not be inside the output directory: /path`
+
+导入的文件位于输出目录内。构建成功后，Phyllo 会替换整个输出目录。请把源文件移出输出目录，或者修改站点配置中的 `outdir`。
 
 ### 输出目录重叠 \{#outdir-overlap\}
 
-终端提示 `outdir must not overlap content sources.` 或 `outdir must not overlap the theme package.` 时，输出目录与站点内的内容来源或主题包重叠。修改 `outdir`，让它与内容目录、主题目录和依赖目录分开。
+`outdir must be a separate directory inside the project.`
+
+输出目录超出了站点范围，或与站点中需要保留的目录重叠。例如，使用默认内容目录时，不能将 `outdir` 设为 `content/dist`。可以改回默认的 `dist`，或按 [目录限制](../reference/configuration.mdx#options) 选择其他位置。
+
+如果看到 `outdir must not overlap content sources.` 或 `outdir must not overlap the theme package.`，还要检查内容目录中的符号链接和本地主题包实际指向的位置。
 
 ### 输出路径冲突 \{#output-conflict\}
 
-终端提示 `Output paths conflict: a.html and a.html/b.html` 或 `Output paths conflict on this filesystem: A.html` 时，两个产物指向同一个文件，或者文件系统不区分大小写导致路径重合，例如 `a.html` 与 `A.html`。修改其中一个页面或重定向的地址。校验失败时不会清理已有的输出目录。
+`Output paths conflict: a.html and a.html/b.html`
+
+构建时需要同时创建名为 `a.html` 的文件和目录。
+
+`Output paths conflict on this filesystem: A.html`
+
+当前文件系统无法区分两个输出路径。例如，在不区分大小写的文件系统上，`a.html` 和 `A.html` 指向同一个文件。
+
+修改冲突的页面地址、重定向来源或静态文件路径，再重新构建。
 
 ### 内容目录链接重复 \{#duplicate-directory\}
 
-终端提示 `Content directory is reachable through multiple paths: a and b.` 时，同一个真实目录通过多个符号链接出现在内容目录中。消息中列出两条逻辑路径，删除多余的链接，让每个真实目录只保留一个逻辑路径。
+`Content directory is reachable through multiple paths: a and b.`
+
+`content/` 下的 `a` 和 `b` 指向同一目录。删除多余的符号链接。路径中的 `.` 表示内容根目录。
 
 ### frontmatter 格式错误 \{#invalid-frontmatter\}
 
-终端提示 `Frontmatter must be an object: filePath` 时，frontmatter 的写法有误。字段采用 `字段: 值` 的形式，字符串值需要加引号。
+- `YAML Parse error` 表示 YAML 语法有误。检查缩进、引号和括号是否正确。
+- `Frontmatter must be an object: index.mdx` 表示顶层内容需要写成一组键值对。例如，把 `- title: 首页` 改为 `title: 首页`。
+- `Frontmatter title must be a string: index.mdx` 表示标题的值不是字符串。例如，`title: 2026` 会被解析为数字，应写成 `title: '2026'`。`description` 也要求字符串。
 
 ### 布局取值无效 \{#invalid-layout\}
 
-终端提示 `Invalid layout for /url: xxx` 时，`layout` 的值不在主题支持的范围内。可用的值见 [页面布局](../themes/docs/layout.mdx)。
+`Invalid layout for /url: xxx`
+
+`layout` 的值不在主题支持的范围内。可用的值见 [页面布局](../themes/docs/layout.mdx)。
 
 ### 保留路由被占用 \{#reserved-route\}
 
-终端提示 `The /_phyllo/ route is reserved for build resources.` 时，内容使用了 `/_phyllo/` 开头的地址。这个前缀留给构建资源，换一个目录名。
+`The /_phyllo/ route is reserved for build resources.`
+
+页面使用了以 `/_phyllo/` 开头的地址。Phyllo 为构建资源预留了这个前缀。请更换目录名。
 
 其他报错按终端提示定位。导航和语言的规则见 [组织导航](../themes/docs/navigation.mdx) 和 [多语言文档](../themes/docs/languages.mdx)。
 
 ## 预览异常 \{#preview\}
 
-- 端口被占用：使用 `phyllo dev --port 3002` 指定其他端口。
-- 图片显示 404：检查相对路径是否正确，文件是否放在内容目录或 `public/` 中。
-- 样式没有生效：确认样式表通过 `head.link` 引入，或者已经写在主题的入口文件里。
-- 保存后没有更新：确认预览仍在运行，并查看终端是否有报错。
-- 页面显示错误：按终端提示修正文件，预览会自动重建并恢复。
+- 如果端口已占用，请用 `phyllo dev --port 3002` 指定其他端口。
+- 如果图片请求返回 404，请检查相对路径，并确认文件位于内容目录或 `public/` 中。
+- 如果样式没有生效，请确认已通过 `head.link` 或主题入口文件引入样式表。
+- 如果保存后页面没有更新，请确认开发服务仍在运行，并检查终端是否有报错。
+- 如果页面显示错误，请按终端提示修正文件。遇到配置或打包错误时，请等开发服务重建完成后再刷新浏览器。
 
 ## 搜索异常 \{#search\}
 
-- 搜不到内容：索引只收集源文件中的文字，组件运行时生成的内容不会进入索引。
-- 本地结果混入其他语言：检查根首页的 `locales` 范围。自定义主题需要将内容目录传给查询函数的 `directory` 选项。
-- Algolia 没有结果：检查根首页的 `search.options`，确认索引已更新。记录中的 `lang` 需要与页面一致，索引还需允许按该字段过滤。
-- 发布后搜索失效：确认上传了完整的 `dist/`，本地索引随构建产物一起部署。
+- 如果搜不到页面上可见的文字，请先确认页面有正文，且没有重定向到其他地址。再检查文字是否来自表达式、组件或导入的片段。详见 [本地搜索收录范围](../themes/docs/search.mdx#indexed-content)。
+- 如果本地结果包含其他语言，请检查当前页面是否在站点首页声明的 `locales` 范围内。文档主题在语言范围外的页面搜索全站。自定义主题可以通过 [`directory` 选项](../reference/hooks.mdx#use-search) 限定搜索目录。
+- 如果 Algolia 没有返回结果，请检查站点首页的 `search.options`，并确认索引已更新。记录中的 `lang` 需要与页面一致。索引还需允许按该字段过滤。
+- 如果发布后搜索失效，请确认已上传完整的 `dist/` 目录。本地索引随构建产物一起部署。
 
-文档主题的配置方法见 [配置搜索](../themes/docs/search.mdx)，自定义主题的接口用法见 [本地搜索](../themes/search.mdx)。
+文档主题的配置方法见 [配置搜索](../themes/docs/search.mdx)。自定义主题的接口用法见 [为主题添加本地搜索](../themes/search.mdx)。
 
 ## 部署异常 \{#deployment\}
 
-- 首页正常但文章 404：托管服务未启用无扩展名地址，需要把 `/path` 解析为 `/path.html`。
-- 部署到子路径后资源丢失：站点需要部署到域名根路径。
-- 图片缺失：确认上传了完整的 `dist/`，并且图片引用的是构建后的地址。
-- 交互失效：确认页面脚本正常加载，浏览器控制台没有报错。
+- 如果首页正常但文章返回 404，请在托管服务中启用无扩展名地址，让 `/path` 指向 `/path.html`。
+- 如果部署到子路径后资源丢失，请将站点部署到域名根路径。
+- 如果图片缺失，请确认已上传完整的 `dist/` 目录，并检查图片是否使用构建后的地址。
+- 如果交互失效，请确认浏览器已加载页面脚本，并检查控制台是否有报错。
 
 托管要求和检查清单见 [部署](../guide/deployment.mdx)。
 
 ## 获取帮助 \{#help\}
 
-提交 Issue 时，附上以下信息可以更快定位问题：
+如果仍然无法定位问题，请在 [GitHub 上提交问题](https://github.com/phyllojs/phyllo/issues)，并附上以下信息。
 
-- Phyllo 和 Bun 的版本，可通过 `phyllo --version` 和 `bun --version` 查看。
-- 复现问题的步骤和涉及的配置或 frontmatter。
-- 完整的报错信息，包括终端输出的文件路径。
-- 如果能做一个最小复现项目，一并附上。
+- 运行 `phyllo --version` 和 `bun --version`，记录命令行工具和 Bun 的版本。如果使用项目脚本，请运行 `bun run phyllo --version` 查看项目内的命令行工具版本。
+- 在站点目录中运行 `bun pm ls`，记录站点安装的 `@phyllo/core` 和 `phyllo` 版本。
+- 列出复现步骤，附上相关配置或 frontmatter。
+- 提供完整的报错信息，包括终端输出的文件路径。
+- 如果可以，请附上能复现问题的最小项目。
