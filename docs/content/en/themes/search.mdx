@@ -1,26 +1,30 @@
-# Local search \{#search\}
+---
+description: Use the Phyllo search hook to build a search box, display results, handle retries, and limit queries to a content directory.
+---
 
-Phyllo provides a local search index and the `useSearch()` query function. The theme takes care of the search box, the result list, and the interface state. This page covers how to add local search to a theme.
+# Add local search to a theme \{#search\}
 
-## Where search comes from \{#architecture\}
+Phyllo provides a local search index. Your theme calls `useSearch()` to get a query function. This guide shows how to connect that function to a search box and a list of results.
 
-When local search is on, Phyllo generates search data during dev and at build time. The data contains titles, section headings, article bodies, code blocks, and page descriptions. The browser reads this data through the query function returned by `useSearch()`. Local search needs no extra account or service.
+## How local search works \{#architecture\}
 
-The index comes from source files. Phyllo does not run components to collect text, so content that only appears after a component runs does not enter the index.
+When local search is enabled, Phyllo builds the index during development and production builds. The browser searches it locally, without a separate account or service.
 
-## Site configuration \{#configuration\}
+The index includes only pages with body content that don’t redirect elsewhere. See the [site configuration reference](../reference/configuration.mdx#search) for the indexed fields and indexing rules.
 
-Turn search on in the site configuration `phyllo.config.ts`:
+## Enable local search \{#configuration\}
+
+Add the following setting to `phyllo.config.ts`.
 
 ```ts
 search: true,
 ```
 
-Only `true` generates the index, with the output file `/_phyllo/search.json`. When you do not configure it, no index is generated and queries return empty results. For the field description, see the [Site configuration reference](../reference/configuration.mdx#search).
+The browser loads the index on the first nonempty query and reuses it for subsequent searches. When local search is off, the query function returns an empty array.
 
-## Writing the search component \{#search-component\}
+## Build a search component \{#search-component\}
 
-The theme gets the query function from `useSearch()`, manages loading state itself, and renders the interface:
+Call `useSearch()` to get the query function. The component manages loading state and renders the results.
 
 ```tsx
 import { type SearchResult, useSearch } from 'phyllo';
@@ -67,14 +71,14 @@ export default function Search() {
     <search aria-label="Site search">
       <input
         type="search"
-        aria-label="Search content"
+        aria-label="Search the site"
         value={query}
         onChange={event => setQuery(event.currentTarget.value)}
       />
       {state.isLoading && <p role="status">Searching…</p>}
       {state.error !== undefined && (
         <button type="button" onClick={() => setAttempt(value => value + 1)}>
-          Retry
+          Try again
         </button>
       )}
       <ul>
@@ -89,11 +93,11 @@ export default function Search() {
 }
 ```
 
-The example uses a cancellation flag to keep old results from overwriting new ones, and manages loading and failure state. The query result is a `SearchResult[]`. Each item contains `url`, `title`, `heading`, and `snippet`, and `terms` holds plain-text words you can use for highlighting. The `directory` option limits results to a content directory and its subdirectories. When omitted, the query searches all content.
+When the query changes, React first runs the cleanup function returned by the previous `useEffect`. That sets `cancelled` to `true`, so a slow response from an earlier query can’t overwrite newer results.
 
-## Adding it to the layout \{#add-to-layout\}
+## Add search to the layout \{#add-to-layout\}
 
-Save the component above as `src/Search.tsx` in the theme. The next file, `src/Header.tsx`, imports it and decides whether to display it based on the site configuration:
+Save the component as `src/Search.tsx` in the theme. Import it in `src/Header.tsx` and use the site settings to decide whether to show it.
 
 ```tsx
 import { useSite } from 'phyllo';
@@ -107,27 +111,22 @@ export default function Header() {
 }
 ```
 
-Add `<Header />` inside the layout's `<body>` to show the top bar. The search component above depends on the local index, so it appears only when `site.search` is `true`. If a theme also offers remote search, decide whether to show the entry point according to the search method in use.
+Render `<Header />` inside the layout’s `<body>`. This search component depends on the local index, so the header shows it only when `site.search` is `true`. If your theme also supports remote search, use the selected provider to decide when to show the search control.
 
-## Controlling when queries run \{#query-state\}
+## Control when to search \{#query-state\}
 
-An empty string means no search: the query returns empty results and does not load the index. When the search box is cleared or a dialog closes, set the query back to an empty string. No extra flag is needed. `useSearch()` must always be called at the top level of the component. Loading, failure, retry, and stale results are managed by the theme's interface state.
+An empty query returns no results and skips loading the index. When the reader clears the field or closes the dialog, reset the query to an empty string. There’s no need for another toggle.
 
-## Limiting the search scope \{#scope\}
+Always call `useSearch()` at the top level of the component. The theme handles loading, errors, retries, and stale responses in its UI state.
 
-When a site uses content directories per language, pass the current language's directory to the query function's `directory` option. Results then include only pages under that directory and its subdirectories:
+## Limit the search scope \{#scope\}
 
-```tsx
-const search = useSearch();
-const results = await search(query, { directory: 'zh' });
-```
+The example searches the entire site. To search only `content/en/` and its subdirectories, change `search(text, { limit: 10 })` in `useEffect` to `search(text, { directory: 'en', limit: 10 })`. A multilingual theme can pass the directory for the current page’s language.
 
-`directory` matches on directory boundaries, so passing `zh` matches `zh/guide/x` but not `zhongwen`. When omitted, the query searches all content.
+For all query options and return values, see the [`useSearch()` reference](../reference/hooks.mdx#use-search).
 
-For the full options and return value of the query function, see the [useSearch reference](../reference/hooks.mdx#use-search).
+## Use a remote search service \{#remote-search\}
 
-## Using remote search \{#remote-search\}
+Services such as Algolia have their own indexes and query APIs. Integrate the service in your theme and configure its connection settings. You can leave Phyllo’s local search disabled.
 
-Services such as Algolia use their own index and query APIs, so a theme must integrate them separately. Remote search does not require Phyllo's local search, but the theme still needs the service parameters configured.
-
-When you use the official docs theme, you do not need to write a search component yourself. For configuration, see [Configuring search](./docs/search.mdx).
+The official documentation theme already includes a search component. See [Configure search](./docs/search.mdx) to set it up.
