@@ -1,27 +1,20 @@
 # create-phyllo
 
-创建 Phyllo 站点。`bun create phyllo` 运行的就是这个包，`@phyllo/cli` 在 `phyllo init` 和 `phyllo theme` 中复用它。
+用 Bun 创建 Phyllo 站点。
 
 [English](./README.md) | 中文
 
 ## 使用
 
-需要 Bun 1.4 或更高版本。
+需要 Bun 1.5 或更高版本。可以新建目录，也可以使用空目录或仅包含 `.git` 的目录。
 
 ```sh
 bun create phyllo my-site
+cd my-site
+bun install
+bun run dev
 ```
 
-省略项目名称时，命令会提示输入，然后询问主题，可以选择官方文档主题，也可以在 `themes/` 下新建自定义主题。
-
-选项：
-
-| 选项              | 说明         |
-| ----------------- | ------------ |
-| `--theme`、`-t`   | 指定主题包名 |
-| `--help`、`-h`    | 显示帮助     |
-| `--version`、`-v` | 显示版本     |
-
-目标目录必须为空，或只包含 `.git`。创建完成后，在站点目录中运行 `bun install` 和 `bun run dev`。
+省略 `my-site` 时，工具会询问项目名称。选择 **Documentation** 使用文档主题，或选择 **Custom theme** 创建本地主题。也可以用 `--theme` 或 `-t` 直接指定主题包名。
 
 `phyllo init` 和 `phyllo theme` 的说明见 [命令行工具](https://phyllo.js.org/zh/reference/cli)。

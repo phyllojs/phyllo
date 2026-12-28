@@ -1,88 +1,75 @@
+---
+description: Install the Phyllo CLI, create a site with a local theme, and preview your first article in the browser.
+---
+
 # Getting started \{#getting-started\}
 
-This page takes you from creating a site through five steps: installing Bun, installing the command line tool, creating a project, starting the dev server and editing an article. By the end you have an article you can open in a browser. The examples use the local theme generated at initialization and don't involve theme development.
+Use the Phyllo command-line tool (CLI) to create a site and preview your first article. The CLI generates a local theme for you, so you can start writing right away.
 
 ## Prerequisites \{#prerequisites\}
 
-Developing and building with Phyllo requires Bun 1.4 or later. Bun is a JavaScript runtime that runs Phyllo commands and installs project dependencies. For installation instructions, see the [Bun installation docs](https://bun.com/docs/installation).
-
-After installing, check the version in your terminal:
+You’ll need [Bun 1.5 or later](https://bun.com/docs/installation) to develop and build your site. After installing Bun, check the version in your terminal.
 
 ```sh
 bun --version
 ```
 
-The terminal prints the version number. For what Bun does in Phyllo, see [Why Bun](../about/faq.mdx#why-bun).
+## Install the CLI \{#install-cli\}
 
-## Install the command line tool \{#install-cli\}
-
-After a global install, you can create and preview sites from the terminal with the `phyllo` command:
+Install the CLI globally, then run `phyllo --version` to check that your shell can find it.
 
 ```sh
 bun add --global @phyllo/cli
 phyllo --version
 ```
 
-The second command prints the Phyllo version. A global install only needs to run once. Each site still keeps its themes and dependencies in its own project.
+If your shell can’t find `phyllo`, follow the [Bun installation instructions](https://bun.com/docs/installation) to add Bun’s executable directory to your `PATH`.
 
 ## Create a project \{#create-project\}
 
-The command below creates a project directory named `my-site`:
+In the directory where you want to keep your site, run the following command to create a project named `my-site`.
 
 ```sh
 phyllo init my-site
 ```
 
-Initialization asks two questions in turn: `Choose a theme` and `Theme name`. Choose **Custom theme** and enter `my-theme` as the name. If you're unsure, follow the example for now. You can change it later. The tool generates `themes/my-theme/` and connects it to the site as a local theme.
+At the **Choose a theme** prompt, select **Custom theme**. For **Theme name**, enter `my-theme`. The CLI creates the theme in `themes/my-theme/` and configures the site to use it.
 
-After creation, enter the project directory and install dependencies:
+Switch to the project directory and install the site’s dependencies. Run the remaining commands from this directory.
 
 ```sh
 cd my-site
 bun install
 ```
 
-Articles live in `content/`, and site settings live in `phyllo.config.ts`. `bun install` installs the packages declared in the project dependencies.
-
-## Start the dev server \{#start-preview\}
-
-Run this in the project directory:
+## Preview your site \{#start-preview\}
 
 ```sh
 phyllo dev
 ```
 
-The terminal shows `Phyllo → http://localhost:3000/`, where `localhost` means your own machine. Open that address and you'll see the site name and a **Getting started** link. Click the link to read the template article. The article address is `http://localhost:3000/getting-started`.
+Leave the development server running. Open the URL printed in your terminal, usually `http://localhost:3000/`, and click **Getting started** to open your first article.
 
-Keep the terminal running while you preview. When you're done, press `Ctrl+C` in the terminal to stop the server.
+## Edit the article \{#edit-article\}
 
-## Edit an article \{#edit-article\}
-
-Open `content/getting-started.mdx` in a text editor and replace the body with:
+Replace the contents of `content/getting-started.mdx` with this text.
 
 ```md
 # My first article
 
-This is my site, where I record what I learn and build.
+This is where I write about what I’m learning and building.
 ```
 
-The text after `#` is the article title, and the text below is the body. After you save the file, the browser updates the article content, and the article name in the navigation updates with it.
+Save the file. The browser updates automatically. The page URL stays the same, `/getting-started`, but the link in the navigation now reads **My first article**.
 
-This file is already an article you can reach by URL. Add more files in `content/` as you go, and each one adds a page.
+To create more pages, add `.md` or `.mdx` files to `content/`. Press `Ctrl+C` in the terminal when you’re ready to stop the server.
 
-## About themes \{#themes\}
+## Explore the theme \{#themes\}
 
-The page right now has only basic typography, with styles from the local theme generated at initialization. Phyllo turns articles into pages. Layout and styles come from the theme.
+Open `themes/my-theme/src/index.tsx` to see how the local theme arranges the header, navigation, and article. The template has no stylesheet, so the browser uses its default styles for text and links.
 
-When you want ready-made navigation and article layout, you can [install the documentation theme](../themes/installation.mdx#npm-themes). When you want to design your own pages, keep editing the local theme. For details, see [Writing a theme](../themes/development.mdx).
+For a ready-made sidebar and article styles, [install the documentation theme](../themes/installation.mdx#npm-themes). To design your own layout, [keep working on the local theme](../themes/development.mdx).
 
 ## Next steps \{#next-steps\}
 
-- [Project structure](./project-structure.mdx): learn what the generated files and directories are for.
-- [Pages and routing](./routing.mdx): how file paths decide page addresses.
-- [Writing articles](./writing.mdx): Markdown basics and using components.
-- [Site configuration](./configuration.mdx): change the site name, description and language.
-- [Deployment](./deployment.mdx): publish the site to a static hosting service.
-- [Command line tool](../reference/cli.mdx): a summary of commands and options.
-
-If you run into an error, check [Troubleshooting](../about/troubleshooting.mdx) first.
+See [Project structure](./project-structure.mdx) to learn where to put articles, themes, and site settings. If you run into an error, see [Troubleshooting](../about/troubleshooting.mdx).

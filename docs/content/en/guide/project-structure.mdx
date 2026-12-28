@@ -1,40 +1,41 @@
+---
+description: Find your articles, public assets, theme source, and configuration files in a new Phyllo project.
+---
+
 # Project structure \{#project-structure\}
 
-After you create a project, the site contains a content directory, site configuration, a theme and dependency declarations. This page explains what each directory and file is for.
+A new Phyllo project includes a content directory, a site configuration file, a theme, and a list of dependencies.
 
-## Directory overview \{#overview\}
+## Directory layout \{#overview\}
 
-A site that uses a custom theme looks like this:
+If you followed [Getting started](./getting-started.mdx) and chose **Custom theme**, the CLI created these files.
 
 ```text
 my-site/
-├── .phyllo/
-│   └── types.d.ts
 ├── content/
 │   ├── index.mdx
 │   └── getting-started.mdx
-├── public/
 ├── themes/
 │   └── my-theme/
 │       ├── src/
 │       │   └── index.tsx
 │       ├── package.json
 │       └── tsconfig.json
-├── bun.lock
+├── .gitignore
 ├── package.json
 ├── phyllo.config.ts
 └── tsconfig.json
 ```
 
-`content/` and the configuration file are required. Keep `public/` and `themes/` only when you need them. The tool generates `.phyllo/`, and you create `public/` yourself when needed. Neither appears right after initialization.
+Running `bun install` adds `bun.lock` and `node_modules/`. Phyllo creates `.phyllo/` the first time you preview the site, build it, or sync types.
 
-Day-to-day writing only involves `content/` and `phyllo.config.ts`. The other files handle dependencies, types and build output.
+Most of your day-to-day work happens in `content/` and `phyllo.config.ts`.
 
-## The content directory \{#content\}
+## The `content/` directory \{#content\}
 
-`content/` holds every article in the site. Each file maps to a page. For the address rules, see [Pages and routing](./routing.mdx).
+Phyllo uses `content/` as the default home for your articles. Each file’s location determines its [page URL](./routing.mdx).
 
-You can keep articles in a single directory, or organize them into sections in subdirectories:
+Keep articles together or group them into directories by chapter.
 
 ```text
 content/
@@ -45,57 +46,61 @@ content/
 └── index.mdx
 ```
 
-When you want to use components in articles, put the component files in `content/components/` and import them by relative path. `.tsx` components don't generate pages. Put `.mdx` snippets that you reuse across articles in directories that start with `.`, so they aren't collected as pages.
+Articles can import components and snippets using relative paths. Component files such as `content/components/CopyCommand.tsx` don’t generate pages.
 
-Directory symlinks inside `content/` are followed. Articles in a linked directory get page addresses from their path under `content/`, and relative links and assets in their bodies resolve against the same logical path:
+To share an MDX snippet across articles, put it in `content/.fragments/`. When a file or directory name starts with `.`, you can still import the content, but Phyllo won’t generate a page for it.
 
-- Directories that start with `.` are skipped when scanning for pages, but MDX snippets inside them can still be imported.
-- Symlinks that point to files aren't collected, so the same file doesn't produce duplicate pages.
-- The same real directory can only appear through one link path. Multiple links make page addresses ambiguous, so the build fails with an error.
-- When the link target is inside the site directory, the dev server updates the page on save. Targets outside the site directory aren't watched, so you need to restart the dev server.
+## Directory symlinks \{#directory-symlinks\}
 
-## The public directory \{#public\}
+To include articles stored outside your site, create a symbolic link to their directory inside `content/`. For example, if `content/guide` points to another directory, its `installation.mdx` file still generates `/guide/installation`. Relative links in that article also resolve from `content/guide/`.
 
-`public/` holds static files that don't need build processing, such as the tab icon, fonts and other images the site references. Files in this directory are copied to the output root as they are, so `public/favicon.svg` is served at `/favicon.svg`. This directory isn't created automatically. Create it when you have files like these to add.
+- Phyllo skips symlinks to individual files to avoid duplicate pages.
+- Each physical directory can appear under only one path in `content/`. If several paths lead to the same directory, `dev`, `build`, and `sync` report the conflicting paths and stop.
+- The development server watches the target directory and updates the preview when you edit, add, or delete articles.
+- If you change where a symlink points, restart the development server so the bundler can resolve the new module paths.
 
-Images referenced from articles are better placed in `content/`. The build generates hashed files and rewrites the references. For the difference between the two approaches, see [Links and assets](./links-and-assets.mdx).
+## The `public/` directory \{#public\}
 
-## The themes directory \{#themes\}
+Create `public/` when you need a file at a fixed URL. For example, Phyllo copies `public/favicon.svg` unchanged to the root of the output directory and serves it at `/favicon.svg`.
 
-When you choose a custom theme while creating a site, the tool generates the matching theme directory under `themes/`. Themes exist as packages, and the project references one by name.
+Store article images in `content/`. Phyllo adds a hash to each filename at build time and updates the references. See [Links and assets](./links-and-assets.mdx) for a comparison.
 
-Local theme source is stored in the project, so you can modify it yourself. If you don't need a custom look, you can switch to a theme published on npm, and then you don't need to keep this directory. For the difference between the two, see [Theme overview](../themes/overview.mdx).
+## The `themes/` directory \{#themes\}
 
-## The .phyllo directory \{#phyllo\}
+When you choose a custom theme, the CLI creates a theme package under `themes/`. Your site refers to the package by name.
 
-`.phyllo/` holds files generated by the tool. It appears after you first run the dev server, build, or sync command:
+If you start with a theme from npm, the CLI skips `themes/`.
 
-- `types.d.ts` is generated from your content and gives editors type hints for article addresses and the content directory.
-- `bunfig.toml` is written on the first dev run. It tells Bun to load the dev server plugin.
-- `dev/` and `build/` store intermediate files for dev and build.
+When you [switch away from a local theme](../themes/installation.mdx#switch-theme), remove its `workspace:*` dependency from the site’s `package.json` and run `bun install` before deleting the theme directory.
 
-The tool maintains these files, so you don't need to edit them by hand. They update automatically the next time you run the dev server or a build.
+## The `.phyllo/` directory \{#phyllo\}
+
+Phyllo keeps generated files in `.phyllo/`.
+
+- `types.d.ts` gives your editor type information about article URLs and the content directory, based on your files.
+- `bunfig.toml` tells Bun which plugins to load when you run the development server.
+- `dev/` and `build/` hold intermediate files for previews and builds.
+
+Phyllo updates these files when you preview or build the site. You don’t need to edit them.
 
 ## Configuration files \{#config-files\}
 
-| File               | Purpose                                                                              |
-| ------------------ | ------------------------------------------------------------------------------------ |
-| `phyllo.config.ts` | Common settings such as site name, description, theme, HTML language and search      |
-| `package.json`     | Dependency declarations and the `dev`, `build` and `sync` scripts                    |
-| `bun.lock`         | Locks dependency versions so installs are reproducible                               |
-| `tsconfig.json`    | TypeScript configuration, including the content directory and generated declarations |
-
-In the root directory, `phyllo.config.ts` is the only file you edit by hand. When dependencies change, Bun writes `package.json` and `bun.lock`, so you don't need to change them yourself.
+| File               | Purpose                                                                           |
+| ------------------ | --------------------------------------------------------------------------------- |
+| `phyllo.config.ts` | Site settings such as the title, description, theme, HTML language, and search    |
+| `package.json`     | Dependencies and scripts to preview, build, sync types, and run type checks       |
+| `bun.lock`         | Exact dependency versions for reproducible installs                               |
+| `tsconfig.json`    | TypeScript settings that include the content directory and generated declarations |
 
 ## Version control \{#version-control\}
 
-Commit these to your repository:
+Commit the following files to your repository.
 
-- Articles and components in `content/`.
-- Static assets in `public/`.
-- Local theme source in `themes/`.
-- `phyllo.config.ts`, `package.json`, `bun.lock` and `tsconfig.json`.
+- Articles and components in `content/`
+- Static assets in `public/`
+- Local theme source files in `themes/`
+- `.gitignore`, `phyllo.config.ts`, `package.json`, `bun.lock`, and `tsconfig.json`
 
-`node_modules/`, `dist/` and `.phyllo/` don't need to be committed. The `.gitignore` generated by the init tool already covers these rules. `bun.lock` does need to be committed, because hosting platforms install dependencies from it.
+The generated `.gitignore` already excludes `node_modules/`, `dist/`, and `.phyllo/`. Keep `bun.lock` in version control so your hosting platform can install the same dependency versions.
 
-Now that you know what each directory is for, continue with [Site configuration](./configuration.mdx).
+Next, [configure your site](./configuration.mdx).
