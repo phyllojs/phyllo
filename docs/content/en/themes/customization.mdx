@@ -1,26 +1,24 @@
-# Customizing themes \{#customizing-themes\}
+---
+description: Reuse the documentation theme’s layout and components in a local theme package and add your own stylesheet.
+---
 
-An existing theme can serve as the base of a local theme and keep providing layout and content components. Your custom code stays in your own project. This keeps the original pages and makes it easier to update the theme you depend on.
+# Customize a theme \{#customizing-themes\}
 
-When you only need to change home page text or colors, use the theme's configuration options instead of creating a local theme.
+To change the text on the documentation theme’s homepage, edit the [hero settings](./docs/homepage.mdx#hero). To [change the colors](./docs/styles.mdx), load a stylesheet through `head.link` and override the theme’s CSS variables.
 
-## When to use it \{#when-to-use\}
+## When to use a local theme \{#when-to-use\}
 
-A local theme fits these cases:
+If you want to share custom styles and components across several sites, put them in a local theme package. This example keeps the documentation theme’s layout and navigation and changes the accent color to purple.
 
-- You want to keep an official theme's layout and only adjust styles or a small part of the structure.
-- You want to reuse your project's own components in the theme.
-- The theme's configuration options do not cover what you need.
+## Generate a theme package \{#create-the-package\}
 
-## Generating the template \{#create-the-package\}
-
-Run this in the site directory:
+Run this command from the site directory.
 
 ```sh
-phyllo theme themes/custom --package phyllo-theme-custom
+phyllo theme themes/custom
 ```
 
-The command generates these files:
+The CLI creates these files.
 
 ```text
 themes/custom/
@@ -30,17 +28,17 @@ themes/custom/
 └── tsconfig.json
 ```
 
-`themes/custom` is the source directory, and `phyllo-theme-custom` is the package name. The template contains a basic layout. Generating the template does not switch the theme the site currently uses.
+The source directory is `themes/custom` and the package name is `phyllo-theme-custom`. The template includes a basic layout. Your site continues to use its current theme until you switch it.
 
-## Reusing an installed theme \{#reuse-the-theme\}
+## Reuse an existing theme \{#reuse-the-theme\}
 
-Add the theme you want to reuse as a dependency of the local theme:
+Add the theme you want to reuse as a dependency of your local theme.
 
 ```sh
 bun add phyllo-theme-docs --cwd themes/custom
 ```
 
-`--cwd` sets the directory the command runs in, so the dependency is recorded in the local theme's `package.json`. Change `themes/custom/src/index.tsx` to:
+`--cwd` sets the working directory, so Bun records the dependency in the local theme’s `package.json`. Replace the contents of `themes/custom/src/index.tsx` with the following code.
 
 ```tsx
 import DocsLayout from 'phyllo-theme-docs';
@@ -50,11 +48,13 @@ import './style.css';
 export default DocsLayout;
 ```
 
-`DocsLayout` is the layout component exported by the docs theme. The docs theme keeps providing the home page, navigation, and article layout. Existing frontmatter configuration keeps working as well.
+`DocsLayout` is the layout component exported by the documentation theme. It still handles the homepage, navigation, and article layout, and your existing frontmatter settings still apply.
 
-## Adding custom styles \{#styles\}
+Because `DocsLayout` renders the article body, components such as `Callout` and `Hero` can read the page data the documentation theme provides. Both components work even with `layout: false`.
 
-Create `themes/custom/src/style.css`:
+## Add custom styles \{#styles\}
+
+Create `themes/custom/src/style.css` and set the accent color to purple.
 
 ```css
 :root {
@@ -62,11 +62,11 @@ Create `themes/custom/src/style.css`:
 }
 ```
 
-The example changes the accent color to purple. The entry imports the original theme first, then this stylesheet, and Phyllo builds them together. You do not need to configure `head.link` separately. For the color variables you can override, see [Changing colors](./docs/styles.mdx#variables).
+The entry file imports the original theme first and then your stylesheet. Phyllo builds them together, so you can skip `head.link`. See [Color variables](./docs/styles.mdx#variables) for the full list of available overrides.
 
-## Connecting it to the site \{#enable-the-theme\}
+## Enable the theme \{#enable-the-theme\}
 
-Add the local theme to the site's `dependencies` in `package.json`:
+Add the local theme to `dependencies` in the site’s `package.json`.
 
 ```json
 {
@@ -76,14 +76,14 @@ Add the local theme to the site's `dependencies` in `package.json`:
 }
 ```
 
-The init tool already declares `"workspaces": ["themes/*"]`. Run `bun install`, then change `theme` in the site configuration to the local theme's package name:
+The CLI already declares `"workspaces": ["themes/*"]`. Run `bun install`, then set `theme` in the site configuration to the local package name.
 
 ```ts
 theme: 'phyllo-theme-custom',
 ```
 
-## Previewing the result \{#preview\}
+## Preview your changes \{#preview\}
 
-Run `bun run dev`. The home page and article layout stay the same, and links and selected items use the new accent color. Saving the local theme's styles updates the preview page.
+Run `phyllo dev`. The homepage and article layouts stay the same, while links and selected items use the new accent color. Saving the local theme’s stylesheet updates the preview.
 
-Other themes can be reused the same way. For the exact components and overridable variables, see that theme's documentation. When you need to write a complete layout yourself, read [Writing a theme](./development.mdx).
+You can reuse other themes’ layouts in the same way. Check each theme’s documentation for available components and variables. To write the entire layout yourself, see [Build a theme](./development.mdx).

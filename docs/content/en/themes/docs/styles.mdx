@@ -1,10 +1,14 @@
-# Changing colors \{#colors\}
+---
+description: Override the documentation theme’s CSS variables to adjust the accent color, backgrounds, and text in light and dark modes.
+---
 
-When you want to keep the existing layout and only adjust colors, you can override the theme's CSS variables in a custom stylesheet.
+# Change the colors \{#colors\}
 
-## Overriding the accent color \{#accent-color\}
+To keep the layout and change the palette, override the theme’s CSS variables in a custom stylesheet.
 
-Set the accent color in `public/custom.css`:
+## Set the accent color \{#accent-color\}
+
+Set the accent color in `public/custom.css`.
 
 ```css
 :root {
@@ -12,7 +16,7 @@ Set the accent color in `public/custom.css`:
 }
 ```
 
-The stylesheet loads through `head.link` in the site configuration. When a `link` array already exists, add a stylesheet entry to it:
+Load the stylesheet through `head.link` in your site configuration. If you already have a `link` array, append the stylesheet entry to it.
 
 ```ts
 head: {
@@ -23,35 +27,35 @@ head: {
 },
 ```
 
-Custom styles load after the theme styles, so they can override the theme variables. After you save, links, selected items, and home page actions use the new color.
+Your stylesheet loads after the theme styles, so it can override the theme variables. Save the file to apply the new color to links, selected items, and homepage buttons.
 
 ## Color variables \{#variables\}
 
-The docs theme provides these color variables:
+The documentation theme provides these variables.
 
-| Variable                    | Purpose                                                                  |
-| --------------------------- | ------------------------------------------------------------------------ |
-| `--docs-background`         | Page background                                                          |
-| `--docs-surface`            | Background for inline code, table headers, and disabled buttons          |
-| `--docs-surface-raised`     | Background for dropdown menus, the search dialog, and the mobile sidebar |
-| `--docs-code-background`    | Code block background                                                    |
-| `--docs-text`               | Body text color                                                          |
-| `--docs-text-strong`        | Color for headings and emphasized text                                   |
-| `--docs-text-muted`         | Color for descriptions and supporting information                        |
-| `--docs-border`             | Border and divider color                                                 |
-| `--docs-control-background` | Secondary button background and navigation item hover background         |
-| `--docs-control-hover`      | Secondary button hover background                                        |
-| `--docs-control-active`     | Secondary button pressed background                                      |
-| `--docs-accent`             | Color for links, selected item text, and the focus outline               |
-| `--docs-accent-background`  | Background for selected items and search keywords                        |
-| `--docs-on-accent`          | Text and icon color for primary buttons                                  |
-| `--docs-backdrop`           | Backdrop color for the search dialog                                     |
+| Variable                    | Controls                                                                        |
+| --------------------------- | ------------------------------------------------------------------------------- |
+| `--docs-background`         | Page background                                                                 |
+| `--docs-surface`            | Background of inline code, table headers, and disabled buttons                  |
+| `--docs-surface-raised`     | Background of dropdown menus, the search dialog, and the mobile navigation menu |
+| `--docs-code-background`    | Code block background                                                           |
+| `--docs-text`               | Body text                                                                       |
+| `--docs-text-strong`        | Headings and emphasized text                                                    |
+| `--docs-text-muted`         | Descriptions and secondary text                                                 |
+| `--docs-border`             | Borders and dividers                                                            |
+| `--docs-control-background` | Secondary button background and navigation item background on hover             |
+| `--docs-control-hover`      | Secondary button background on hover                                            |
+| `--docs-control-active`     | Secondary button background when pressed                                        |
+| `--docs-accent`             | Links, text in selected navigation items, and focus outlines                    |
+| `--docs-accent-background`  | Background of selected items and highlighted search terms                       |
+| `--docs-on-accent`          | Text and icons on primary buttons                                               |
+| `--docs-backdrop`           | Backdrop behind the search dialog                                               |
 
-Sidebar group headings and table headers use `--docs-text-strong`, and unselected navigation uses `--docs-text-muted`.
+Sidebar group headings and table headers use `--docs-text-strong`. Unselected navigation items use `--docs-text-muted`.
 
 ## Light and dark modes \{#color-modes\}
 
-Light and dark mode share the same variables. The first value of `light-dark()` applies to light mode, the second to dark:
+Both modes use the same variables. The first argument to `light-dark()` sets the light mode color and the second sets the dark mode color.
 
 ```css
 :root {
@@ -60,8 +64,8 @@ Light and dark mode share the same variables. The first value of `light-dark()` 
 }
 ```
 
-The interaction colors for links, selected items, and the primary action come from `--accent-color` by default. After changing it, check the text contrast in both modes, and also check hover, pressed, and keyboard focus states.
+By default, `--accent-color` sets the base color for links, selected items, and primary buttons. After changing it, check text contrast in both modes. Test hover, pressed, and keyboard focus states too.
 
-When you only adjust colors and a small amount of styling, overriding CSS variables is the smallest change and makes it easier to follow theme updates. When you need to change the page structure or add your own components, use [Customizing themes](../customization.mdx) instead.
+For small style changes, overriding variables keeps the changes local and makes theme updates easier. To change the page structure or add your own components to the layout, [customize the theme](../customization.mdx).
 
-Once the colors are set, continue with [Configuring search](./search.mdx).
+Next, [configure search](./search.mdx).
