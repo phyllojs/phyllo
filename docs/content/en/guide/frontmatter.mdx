@@ -1,80 +1,81 @@
+---
+description: Set a page title and description in YAML frontmatter and use those values in MDX articles and components.
+---
+
 # Page metadata \{#frontmatter\}
 
-You can store information about the current page, such as its title and description, in a block of YAML at the top of a file. This block is called frontmatter, and the framework and themes define what its fields mean.
+You can set an article’s title and description in a block called frontmatter. It goes at the top of the file and uses YAML, a format for structured data.
 
-## What frontmatter is \{#what-is-frontmatter\}
+## What is frontmatter? \{#what-is-frontmatter\}
 
-Frontmatter sits at the top of the file, with a line of `---` above and below it:
+The opening `---` must be on the first line of the file. Put another `---` on a line of its own to close the block.
 
 ```md
 ---
 title: Installation
-description: Installation steps and common questions.
+description: Installation steps and answers to common questions.
 ---
 
-# Installation guide \{#installation\}
+# Installation instructions \{#installation\}
 ```
 
-It uses the YAML format, where levels are shown with space indentation and information is stored as `field: value`. Frontmatter only describes the page. The content goes after the closing `---`. If you omit frontmatter, the page is still generated as usual.
+YAML stores data as `key: value` pairs. Indent with spaces to nest one field inside another. The article begins after the second `---`. Frontmatter is optional.
 
-## Setting the title \{#title\}
+## Set the title \{#title\}
 
-`title` sets the page name, which themes use in the browser title and in navigation. The value is resolved in this order:
+Themes can use the page title in the browser tab and navigation links. Phyllo takes the first available value in this order.
 
-1. The `title` in frontmatter.
-2. The first top-level heading in the content.
-3. The file name.
+1. The `title` in frontmatter
+1. The first level-one heading in the article that contains static text
+1. The site’s `title` for an `index.md` or `index.mdx` file
+1. The filename without its extension
 
-When the `index` file of a directory has no title, the `title` from the site configuration is used. In the example above, the page name is "Installation", and the top-level heading in the content is still "Installation guide".
+In the example above, the page title is **Installation** and the article heading is **Installation instructions**. With local search enabled, readers can find the article by either title.
 
-## Setting the description \{#description\}
+Phyllo skips MDX expressions when extracting the title. For example, if you declare `export const version = '1.0'`, the heading `# Version {version}` displays **Version 1.0**, but the inferred title is **Version**. To include the number in navigation links, set `title: Version 1.0` in frontmatter.
 
-`description` describes the current page and is used for the HTML `description` tag and search summaries. Themes use this field when rendering the description tag. When it is omitted, the `description` from the site configuration is used by default. The search index uses only this field and the content before the first heading. It does not fall back to the site description.
+## Set the description \{#description\}
 
-The site's default description summarizes the whole site, while a page description can be more specific. For how the two relate, see [Site configuration reference](../reference/configuration.mdx#metadata).
+The documentation theme uses the page’s `description` for `<meta name="description">`. If you omit it, the theme uses the site description. Local search indexes only the page’s own description.
 
-## Theme fields \{#theme-fields\}
+## Theme settings \{#theme-fields\}
 
-The framework reads only `title` and `description`. Other fields are kept as they are, and themes can interpret them in their own way. Themes can define their own fields, defaults, and validation rules.
+Phyllo reads `title` and `description` and passes the other fields through to the theme. For example, the documentation theme uses `nav` on the homepage to [set up navigation](../themes/docs/navigation.mdx). When you switch themes, adjust these fields to match the new theme’s settings.
 
-Which fields each theme reads is documented by that theme. See [Theme overview](../themes/overview.mdx).
+## Read frontmatter in MDX \{#read-in-content\}
 
-The same field can be used by several themes, so when you switch themes, adjust the fields to match the new theme's conventions.
-
-## Reading frontmatter in content \{#read-in-content\}
-
-MDX content can read the frontmatter fields of the current file directly:
+In an MDX file, you can access the `frontmatter` object directly in the article.
 
 ```mdx
 ---
 title: Installation
-my-key: special field
+my-key: A quick guide
 author:
-  name: Jane
+  name: Sam
 ---
 
-# {frontmatter.title}
+# {frontmatter.title} \{#installation\}
 
 {frontmatter['my-key']}, by {frontmatter.author.name}
 ```
 
-`frontmatter` is a named export of the current file, and other modules can import it as well. When frontmatter is omitted, empty, or contains only comments, its value is an empty object. When a field name contains hyphens or uses a nested structure, access it as an object property.
+Here, `{frontmatter.title}` displays **Installation**, and `\{#installation\}` sets a [section anchor](./writing.mdx#anchors). Use brackets for field names that contain hyphens and dot notation to access nested fields.
 
-The `frontmatter` in a snippet belongs to the snippet itself. When a snippet needs to read from its host page, use [useFrontmatter](../reference/hooks.mdx#use-frontmatter), which reads the data of the page being rendered.
+Other modules can import `frontmatter` as a named export. Its value is an empty object when the block is missing, empty, or contains only comments. See the [MDX frontmatter guide](https://mdxjs.com/guides/frontmatter/) for more examples.
 
-The generated `.phyllo/mdx.d.ts` provides types for `frontmatter`. A site's `tsconfig.json` needs `.phyllo/*.d.ts` in its `include` array. New templates already include it, and existing sites need to add it.
+A snippet’s `frontmatter` belongs to the snippet itself. To read the frontmatter of the page that includes it, use [`useFrontmatter()`](../reference/hooks.mdx#use-frontmatter).
 
-This way of reading values comes from the official MDX guide. See [Frontmatter](https://mdxjs.com/guides/frontmatter/).
+When you import `frontmatter` from an `.mdx` file in TypeScript, your editor uses the types from `phyllo/client`. The site template already includes them. See [MDX module types](../themes/development.mdx#mdx-module-types).
 
-## Writing YAML \{#yaml\}
+## YAML syntax \{#yaml\}
 
-YAML is sensitive to indentation and symbols, so keep the following in mind:
+Pay attention to indentation and punctuation in YAML.
 
-- Indent with spaces, not tabs.
-- Quote text that contains colons or special characters, for example writing a date as `date: '2026-01-01'`.
-- Write booleans as `false`, not as the string `'false'`.
-- List items start with `-`, and items at the same level use the same indentation.
+- Indent with spaces, never tabs.
+- Plain text such as `title: Installation` needs no quotes. Quote titles that consist only of digits or contain a colon followed by a space, as in `title: '2026'` or `title: 'Bun: Getting started'`.
+- Write Boolean values without quotes. `false` is a Boolean, while `'false'` is a string.
+- Start list items with `-` and line up items at the same level.
 
-When the build reports an error, check these points first. The error message points out the file and the field.
+If the build fails, check the indentation and field types in the file named in the error. See [Invalid frontmatter](../about/troubleshooting.mdx#invalid-frontmatter).
 
-Once the page metadata is set up, you can continue with [Deployment](./deployment.mdx).
+Next, [deploy your site](./deployment.mdx).
