@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "phyllo build",
-    "dev": "phyllo dev --port 3000",
+    "dev": "phyllo dev",
     "sync": "phyllo sync",
     "typecheck": "tsc --noEmit"
   },
