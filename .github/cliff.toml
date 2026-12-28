@@ -1,0 +1,24 @@
+[changelog]
+body = """
+{% for entry in commits | commit_groups(groups=commit_parsers_groups) -%}
+**{{ entry.group }}**
+{% for commit in entry.commits %}
+- {% if commit.scope %}`{{ commit.scope }}` {% endif %}{{ commit.message }}
+{%- endfor %}
+
+{% endfor -%}
+[Full changelog](https://github.com/phyllojs/phyllo/compare/{{ previous.version }}...{{ version }})
+"""
+
+[git]
+tag_pattern = '^phyllo@'
+filter_unconventional = true
+commit_parsers = [
+  { field = "breaking", pattern = "true", group = "Breaking" },
+  { message = '^feat\b', group = "Added" },
+  { message = '^(perf|refactor)\b', group = "Improved" },
+  { message = '^fix\b', group = "Fixed" },
+  { message = '^revert\b', group = "Reverted" },
+  { message = '^docs\b', group = "Documentation" },
+  { message = '.*', skip = true },
+]

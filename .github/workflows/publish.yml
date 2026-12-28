@@ -40,3 +40,32 @@ jobs:
           cp "$GITHUB_WORKSPACE/LICENSE" .
           bun pm pack --ignore-scripts --filename "$RUNNER_TEMP/package.tgz"
           npm publish "$RUNNER_TEMP/package.tgz" --access public --ignore-scripts
+
+  release:
+    needs: publish
+    if: startsWith(github.ref_name, 'phyllo@')
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Generate release notes
+        run: |
+          previous=$(git describe --tags --match 'phyllo@*' --abbrev=0 HEAD^)
+          bunx --bun git-cliff@2.14.2 --config .github/cliff.toml "$previous..$GITHUB_REF_NAME" --output "$RUNNER_TEMP/notes.md"
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag \
+            --title "v${GITHUB_REF_NAME#phyllo@}" \
+            --notes-file "$RUNNER_TEMP/notes.md"
