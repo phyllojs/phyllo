@@ -8,9 +8,6 @@
 
     "module": "Preserve",
     "moduleResolution": "bundler",
-    "paths": {
-      "~/*": ["./*"]
-    },
     "types": ["bun"],
     "allowImportingTsExtensions": true,
 

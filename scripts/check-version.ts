@@ -1,4 +1,6 @@
-import { Glob, write } from 'bun';
+import { dirname } from 'node:path';
+
+import { file, Glob, write } from 'bun';
 
 const tag = import.meta.env.GITHUB_REF_NAME;
 const output = import.meta.env.GITHUB_OUTPUT;
@@ -10,24 +12,16 @@ if (!tag) {
 if (!output) {
   throw new Error('GITHUB_OUTPUT is not defined');
 }
-const workspaces = await Array.fromAsync(
-  new Glob('{packages,themes}/*/package.json').scan(),
-  async path => {
-    const { default: manifest } = await import(`~/${path}`, {
-      with: { type: 'json' },
-    });
 
-    return {
-      directory: path.replace(/\/package\.json$/u, ''),
-      tag: `${manifest.name}@${manifest.version}`,
-    };
-  },
-);
-const workspace = workspaces.find(workspace => workspace.tag === tag);
+for await (const path of new Glob('{packages,themes}/*/package.json').scan()) {
+  const { name, version } = await file(path).json();
 
-if (!workspace) {
-  throw new Error(
-    `Git tag "${tag}" does not match any workspace package version`,
-  );
+  if (tag === `${name}@${version}`) {
+    await write(output, `directory=${dirname(path)}\n`);
+    process.exit(0);
+  }
 }
-await write(output, `directory=${workspace.directory}\n`);
+
+throw new Error(
+  `Git tag "${tag}" does not match any workspace package version`,
+);
