@@ -35,7 +35,6 @@ body:
     attributes:
       label: Package version | 包版本
       description: The version recorded in package.json or bun.lock. | package.json 或 bun.lock 中记录的版本。
-      placeholder: '0.1.0'
     validations:
       required: true
 
@@ -44,7 +43,6 @@ body:
     attributes:
       label: Bun version | Bun 版本
       description: Run `bun --version` to check. | 运行 `bun --version` 查看。
-      placeholder: '1.4.0'
     validations:
       required: true
 
@@ -64,7 +62,6 @@ body:
     id: expected
     attributes:
       label: Expected and actual result | 期望结果与实际结果
-      description: What did you expect, and what happened instead? | 你期望发生什么，实际发生了什么？
     validations:
       required: true
 
