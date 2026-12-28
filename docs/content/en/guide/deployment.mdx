@@ -1,20 +1,24 @@
+---
+description: Build your Phyllo site, configure clean URLs and a custom 404 page, and automate deployment to a static host.
+---
+
 # Deployment \{#deployment\}
 
-Once your articles are ready, build the site, then deploy the generated files to a hosting service. Phyllo builds with Bun, and the output is static files, so hosting does not require Bun.
+When your articles are ready, build the site and deploy the generated files to a static host. Phyllo uses Bun for the build. Your host can serve the files without running Bun.
 
-## Building the site \{#build\}
+## Build the site \{#build\}
 
-Run the build command in the project directory:
+Run the build command in your project directory.
 
 ```sh
 bun run build
 ```
 
-When the terminal shows `Built … pages`, the build is complete and the output is in `dist/`. After changing an article, build again and upload the new `dist/`.
+When the terminal prints `Built … pages`, the build is complete. Deploy the contents of `dist/`, or the directory you specified in [`outdir`](../reference/configuration.mdx#options).
 
-## Output structure \{#output\}
+## Build output \{#output\}
 
-Page URLs map to output files one to one:
+Each page URL corresponds to one HTML file.
 
 | Page URL              | Output file               |
 | --------------------- | ------------------------- |
@@ -22,41 +26,69 @@ Page URLs map to output files one to one:
 | `/getting-started`    | `getting-started.html`    |
 | `/guide/installation` | `guide/installation.html` |
 
-Page assets live in the `_phyllo/` directory, and the build handles references to them automatically. Asset file names include a content hash, so you can safely configure long-term caching for them.
+Scripts, stylesheets, and the local search index in `_phyllo/` have content hashes in their filenames, so you can cache them for a long time.
+
+For HTML, set `Cache-Control: no-cache` so the browser checks with the server for updates on each visit.
+
+A reader who already has a page open might start their first search after you deploy a new version. If your host allows it, keep the previous version’s `_phyllo/` assets available for a short time so those requests don’t return a 404.
 
 ## Hosting requirements \{#hosting\}
 
-Page URLs have no `.html` extension, so the hosting service must support extensionless URLs (clean URLs). A request for `/getting-started` returns `getting-started.html`, and a request for the root path returns `index.html`.
+Phyllo omits `.html` from page URLs. Choose a host that supports extensionless URLs, often called clean URLs. A request for `/getting-started` should return `getting-started.html`, and a request for `/` should return `index.html`.
 
-Links inside the site start at `/`, so the site must be deployed at the domain root, for example `https://docs.example.com/`. Subpaths such as `/my-project/` do not work.
+Deploy the site at the root of a domain, such as `https://docs.example.com/`. Phyllo generates links and asset URLs that start with `/`. Deploying under a path such as `/my-project/` will break links and asset requests.
 
-Rewriting all requests to the home page makes articles unreachable. Keep the full directory structure from `dist/` when you upload.
+Preserve the full directory structure of `dist/` when uploading. Rewriting every request to the homepage will prevent readers from opening articles.
 
-## Automatic builds \{#continuous-deployment\}
+## Custom 404 page \{#not-found\}
 
-If your articles live in a code repository, a hosting platform that supports Bun can build the site automatically after each commit. Set the working directory to the site root and configure the rest as follows:
+To show your own message when a page is missing, create `content/404.mdx`.
+
+```mdx
+# Page not found
+
+Check the URL or [go back to the homepage](/).
+```
+
+Phyllo generates `dist/404.html`. If you prefer plain Markdown, use `content/404.md`.
+
+Phyllo treats `/404` like any other page. If you enable local search, the index includes the error page’s content.
+
+The local theme from *Getting started* lists `/404` in the navigation. To hide the link, open `themes/my-theme/src/index.tsx` and change `.filter(article => article.url !== '/')` to `.filter(article => article.url !== '/' && article.url !== '/404')`. This only changes the navigation. The page remains searchable.
+
+Configure your host to serve `404.html` with HTTP status `404` for missing pages. [Cloudflare Pages](https://developers.cloudflare.com/pages/configuration/serving-pages/#not-found-behavior) looks for `404.html` in the requested directory and then in each parent directory up to the site root.
+
+For example, if a reader visits a missing page at `/guide/missing`, the address bar still shows `/guide/missing`. Phyllo uses the error page’s data to initialize interactive components without redirecting to `/404`.
+
+During development, open `/404` directly to preview the page. Unknown URLs still return the development server’s standard 404 response.
+
+If you don’t create a 404 page, your host determines what happens after deployment.
+
+## Continuous deployment \{#continuous-deployment\}
+
+If your articles live in a Git repository, a hosting platform with Bun support can build your site automatically after each commit. Set the working directory to your site root and use these settings.
 
 | Setting           | Value                           |
 | ----------------- | ------------------------------- |
-| Bun version       | 1.4 or later                    |
+| Bun version       | 1.5 or later                    |
 | Install command   | `bun install --frozen-lockfile` |
 | Build command     | `bun run build`                 |
 | Publish directory | `dist`                          |
 
-`bun run build` uses the command line tool installed in the project, so the hosting platform does not need a global install. `--frozen-lockfile` installs dependencies from the lockfile and reports an error when the dependency declarations and the lockfile disagree. `bun.lock` must be committed to the repository.
+`bun run build` uses the CLI installed in the project, so the host doesn’t need a global installation.
 
-If the repository contains several projects, point the working directory at the directory that holds the site.
+Commit `bun.lock` to the repository. The `--frozen-lockfile` flag makes Bun install the locked versions and stop if the declared dependencies and lockfile disagree.
 
-## Checking after deployment \{#verify\}
+If you use [`static`](./links-and-assets.mdx#static) to publish another project’s build output, make sure the build environment has access to that project. For example, if you map `../demo/dist`, build the demo before running `bun run build` for the docs. Phyllo only copies files that already exist.
 
-After publishing, confirm the following:
+## Check the deployed site \{#verify\}
 
-- The home page and articles open directly by URL.
-- Articles display correctly after a refresh.
-- Navigation, images, and search results point to the right places.
-- Interactive components written with MDX respond correctly.
-- The language menu provided by the theme jumps to the matching translation.
+- Open the homepage and an article by entering their URLs directly.
+- Reload the article and check that it still opens.
+- Check the destinations of navigation links, images, and search results.
+- Try the interactive components in your MDX articles.
+- Use the theme’s language menu to open the corresponding translation.
 
-If the home page works but articles return 404, check the extensionless URL configuration first. If images are missing, check whether you uploaded the complete `dist/`. For other issues, see [Troubleshooting](../about/troubleshooting.mdx).
+If the homepage works but articles return a 404, check your host’s clean URL settings first. For missing images, check that you uploaded all of `dist/`. See [Troubleshooting](../about/troubleshooting.mdx) for other issues.
 
-After deployment, continue with [Theme overview](../themes/overview.mdx) to learn how to install and switch themes.
+Next, see [How themes work](../themes/overview.mdx) to learn how to install and switch themes.

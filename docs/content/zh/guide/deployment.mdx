@@ -1,20 +1,20 @@
 # 部署 \{#deployment\}
 
-文章写好后，先构建网站，再将生成的文件部署到托管服务。Phyllo 使用 Bun 构建，产物是静态文件，托管时不需要运行 Bun。
+文章写好后，先用 Bun 构建站点，再将生成的静态文件部署到托管服务。托管时无需运行 Bun。
 
-## 构建网站 \{#build\}
+## 构建站点 \{#build\}
 
-在项目目录中运行构建命令：
+在项目目录中运行构建命令。
 
 ```sh
 bun run build
 ```
 
-终端显示 `Built … pages` 表示构建完成，产物位于 `dist/`。文章修改后需要重新构建，并上传新的 `dist/`。
+终端显示 `Built … pages` 表示构建完成。默认输出目录是 `dist/`。如果修改过 [`outdir`](../reference/configuration.mdx#options)，部署时请使用你配置的目录。
 
 ## 输出结构 \{#output\}
 
-页面地址与输出文件一一对应：
+每个页面地址对应一个输出文件。
 
 | 页面地址              | 输出文件                  |
 | --------------------- | ------------------------- |
@@ -22,19 +22,23 @@ bun run build
 | `/getting-started`    | `getting-started.html`    |
 | `/guide/installation` | `guide/installation.html` |
 
-页面资源位于 `_phyllo/` 目录，构建时自动处理引用。资源文件名带有内容哈希，可以放心为它们配置长期缓存。
+`_phyllo/` 中存放着脚本、样式和本地搜索索引等资源。文件名中带有内容哈希，便于浏览器长期缓存。
+
+建议为 HTML 设置 `Cache-Control: no-cache`。这样，浏览器每次访问时都会向服务器确认页面是否有更新。
+
+有些读者打开页面后，直到新版发布才首次搜索。如果托管服务允许，可以短期保留上一版的 `_phyllo/` 资源，避免加载旧索引时收到 404 响应。
 
 ## 托管要求 \{#hosting\}
 
-页面地址不带 `.html`，因此托管服务需要支持无扩展名地址（clean URLs）。访问 `/getting-started` 时返回 `getting-started.html`，访问根路径时返回 `index.html`。
+页面地址不带 `.html`，托管服务需要支持无扩展名地址（clean URLs）。访问 `/getting-started` 时，托管服务应返回 `getting-started.html`。访问根路径时，应返回 `index.html`。
 
-站点内的链接从 `/` 开始，因此需要部署到域名根路径。例如 `https://docs.example.com/`。`/my-project/` 这样的子路径无法访问。
+将站点部署到域名根路径，例如 `https://docs.example.com/`。Phyllo 生成的链接和资源地址从 `/` 开始，部署到 `/my-project/` 等子路径会导致链接失效或资源加载失败。
 
 将所有请求重写到首页会导致文章无法访问。上传时应保留 `dist/` 中的完整目录结构。
 
 ## 自定义 404 页面 \{#not-found\}
 
-需要在地址不存在时显示自定义内容，可以新建 `content/404.mdx`：
+要在页面不存在时显示自定义内容，请新建 `content/404.mdx`。
 
 ```mdx
 # 页面不存在
@@ -42,38 +46,46 @@ bun run build
 你访问的页面不存在，请检查地址，或 [返回首页](/)。
 ```
 
-构建后会生成 `dist/404.html`，也可以使用 `content/404.md`。404 页面使用站点的主题，支持 MDX 组件与客户端交互。
+构建后生成 `dist/404.html`。也可以用 `content/404.md` 编写纯 Markdown 错误页。
 
-托管服务负责在找不到页面时返回 `404.html`，并设置 HTTP 状态。例如 [Cloudflare Pages](https://developers.cloudflare.com/pages/configuration/serving-pages/#not-found-behavior) 会查找请求路径附近的 `404.html`，最终查找到站点根目录。其他平台需要按其文档配置错误页。
+Phyllo 把 `/404` 当作普通页面。开启本地搜索后，错误页的正文也会进入索引。
 
-如果用户访问不存在的 `/guide/missing`，托管服务可以返回 `404.html`，地址栏仍保留 `/guide/missing`。Phyllo 使用 404 页面的数据初始化交互，无需跳转到 `/404`。
+《快速上手》中生成的本地主题会把 `/404` 列入导航。要隐藏这条链接，在 `themes/my-theme/src/index.tsx` 中将 `.filter(article => article.url !== '/')` 改为 `.filter(article => article.url !== '/' && article.url !== '/404')`。这只影响导航，不影响搜索。
 
-开发时可直接访问 `/404` 预览内容，未知地址仍返回开发服务的普通 404 响应。未编写 404 页面时，部署后的行为由托管服务配置决定。
+请将托管服务配置为在找不到页面时返回 `404.html`，并将 HTTP 状态码设为 `404`。[Cloudflare Pages](https://developers.cloudflare.com/pages/configuration/serving-pages/#not-found-behavior) 会从请求所在的目录逐级向上查找 `404.html`，直到站点根目录。
+
+例如，读者访问不存在的 `/guide/missing` 时，地址栏仍保留 `/guide/missing`。Phyllo 使用错误页的数据初始化交互，无需跳转到 `/404`。
+
+开发时，直接访问 `/404` 即可预览错误页。访问未知地址时，开发服务仍返回普通的 404 响应。
+
+如果没有编写 404 页面，托管服务的配置决定部署后的行为。
 
 ## 自动构建 \{#continuous-deployment\}
 
-如果文章保存在代码仓库中，支持 Bun 的托管平台可以在提交后自动构建。工作目录设为站点根目录，其他设置如下：
+如果文章保存在代码仓库中，支持 Bun 的托管平台可以在提交后自动构建站点。请将工作目录设为站点根目录，并按下表配置构建环境。
 
 | 设置     | 值                              |
 | -------- | ------------------------------- |
-| Bun 版本 | 1.4 或更高版本                  |
+| Bun 版本 | 1.5 或更高版本                  |
 | 安装命令 | `bun install --frozen-lockfile` |
 | 构建命令 | `bun run build`                 |
 | 发布目录 | `dist`                          |
 
-`bun run build` 使用项目内安装的命令行工具，托管平台不需要全局安装。`--frozen-lockfile` 按锁文件安装依赖，依赖声明与锁文件不一致时会报错。`bun.lock` 需要随仓库提交。
+`bun run build` 使用项目内安装的命令行工具。托管平台无需全局安装。
 
-仓库包含多个项目时，将工作目录指向站点所在目录。
+请将 `bun.lock` 提交到仓库。使用 `--frozen-lockfile` 时，Bun 会按锁文件安装依赖。如果依赖声明与锁文件不一致，Bun 会报错。
+
+如果用 [`static`](./links-and-assets.mdx#static) 发布其他项目的构建产物，先确认构建环境能访问该项目。例如，映射 `../demo/dist` 时，要在 `bun run build` 之前构建演示项目。Phyllo 只复制已有文件。
 
 ## 上线后检查 \{#verify\}
 
-发布后确认以下内容：
+发布后，请逐项检查站点。
 
-- 首页和文章能否通过地址直接访问。
-- 文章刷新后是否正常显示。
-- 导航、图片和搜索结果是否指向正确位置。
-- 使用 MDX 的交互组件是否正常响应。
-- 主题提供的语言菜单能否跳到对应译文。
+- 分别输入首页和文章的地址，确认能直接访问。
+- 刷新文章页面，确认正文显示正常。
+- 检查导航、图片和搜索结果的地址。
+- 试用 MDX 文章中的交互组件，确认操作生效。
+- 使用主题提供的语言菜单，确认能跳转到对应的译文。
 
 如果首页正常而文章返回 404，先检查无扩展名地址的配置。如果图片缺失，检查是否上传了完整的 `dist/`。其他问题见 [故障排查](../about/troubleshooting.mdx)。
 
