@@ -1,23 +1,23 @@
 # 站点配置参考 \{#configuration-reference\}
 
-Phyllo 从站点根目录读取 `phyllo.config.ts`。常用设置的示例见 [站点配置](../guide/configuration.mdx)，本页列出完整字段和处理规则。
+Phyllo 从站点根目录读取 `phyllo.config.ts`。本页列出所有配置字段及其处理规则。常用设置的示例见 [站点配置](../guide/configuration.mdx)。
 
 ## 配置格式 \{#format\}
 
-配置文件默认导出一个对象，`@phyllo/core` 中的 `defineConfig` 提供类型提示：
+`phyllo.config.ts` 默认导出一个对象。使用 `@phyllo/core` 提供的 `Config` 类型检查配置字段。
 
 ```ts
-import { defineConfig } from '@phyllo/core';
+import type { Config } from '@phyllo/core';
 
-export default defineConfig({
+export default {
   theme: 'phyllo-theme-docs',
   title: '我的项目',
   description: '项目的安装说明与使用指南。',
   lang: 'zh-CN',
-});
+} satisfies Config;
 ```
 
-同一入口也导出了 `Config` 类型。各主题自行约定主题设置的格式。文档主题把导航和首页内容保存在首页的 frontmatter 中。
+各主题自行约定主题设置的格式。文档主题把导航和首页内容保存在首页的 frontmatter 中。
 
 ## 字段总览 \{#options\}
 
@@ -32,36 +32,33 @@ export default defineConfig({
 | `search`                 | `false`     | 是否生成本地搜索索引           |
 | `content`                | `'content'` | 相对于站点根目录的内容目录     |
 | `outdir`                 | `'dist'`    | 相对于站点根目录的构建输出目录 |
+| `static`                 | `{}`        | 将静态文件目录映射到站内路径   |
 | `markdown.highlight`     | `true`      | 使用 Shiki 高亮代码块          |
 | `markdown.remarkPlugins` | `[]`        | Markdown 处理插件              |
 | `markdown.rehypePlugins` | `[]`        | HTML 语法树处理插件            |
 
-省略字段时，取值为 `undefined` 的字段表示没有配置，其余字段使用上表的默认值。
+`theme` 填写已安装的包名，本地主题也按包名引用。
 
-`theme` 使用包名，本地主题也按包名引用。`content` 和 `outdir` 位于站点内，输出目录需要与内容、资源和依赖目录分开。
+`content` 和 `outdir` 都必须是站点内的子目录。构建成功后，Phyllo 会替换整个 `outdir`。
+
+输出目录不能与内容目录、静态文件目录或主题包重叠。`public/`、`themes/`、`node_modules/`、`.phyllo/` 和 `.git/` 也不能与输出目录重叠。
 
 ## 标题和描述 \{#metadata\}
 
-Phyllo 读取 frontmatter 中的 `title` 和 `description`。这两个字段用于当前页面的元信息。站点配置中的同名字段用于站点名称和默认描述。
+站点配置中的 `title` 和 `description` 分别是站点名称和默认描述。主题通过 `useSite()` 读取这两个值，通过 `usePage()` 读取当前页面的名称和描述。
 
-页面名称按以下顺序确定：
+如果 frontmatter 中没有 `title`，且正文的一级标题中没有可提取的静态文字，Phyllo 会根据文件名选择页面名称。对于 `index.md` 和 `index.mdx`，Phyllo 优先使用站点名称。其他文章使用去掉扩展名的文件名。完整顺序见 [页面名称](../guide/frontmatter.mdx#title)。
 
-1. frontmatter 中的 `title`。
-2. 正文的第一个一级标题。
-3. 文件名。
-
-没有标题的 `index.md` 或 `index.mdx` 会使用站点 `title`。页面描述来自 frontmatter 的 `description`。主题渲染描述标签时，页面没有描述就使用站点 `description`。
-
-主题输出页面标题和描述。主题没有定义对应值时，使用站点配置中的 `title` 和 `description`。
+页面描述只取自 frontmatter 的 `description`。主题决定如何输出 `<title>` 和 `<meta name="description">`。例如，文档主题用 `page.description ?? site.description` 选择描述。Phyllo 不会自动补写这两个标签。
 
 ## 头部标签 \{#head\}
 
-`head` 为内容页面添加 HTML 头部标签，例如样式表、图标和脚本：
+`head` 为内容页面添加 HTML 头部标签，例如样式表、图标和脚本。
 
 ```ts
-import { defineConfig } from '@phyllo/core';
+import type { Config } from '@phyllo/core';
 
-export default defineConfig({
+export default {
   theme: 'phyllo-theme-docs',
   title: '我的项目',
   head: {
@@ -72,87 +69,111 @@ export default defineConfig({
     meta: [{ name: 'theme-color', content: '#2563eb' }],
     script: [{ src: '/analytics.js', defer: true }],
   },
-});
+} satisfies Config;
 ```
 
-示例中的文件放在站点 `public/` 下，原样复制到输出目录，配置中也可以使用外部网址。
+示例中的文件位于站点的 `public/` 目录。Phyllo 会将这些文件原样复制到输出目录。你也可以在配置中使用外部网址。
 
-| 字段       | 值的结构                                         |
-| ---------- | ------------------------------------------------ |
-| `base`     | 单个 HTML 属性对象                               |
-| `meta`     | HTML 属性对象数组                                |
-| `link`     | 属性对象数组，每项包含 `href`                    |
-| `style`    | 属性对象数组，每项用 `textContent` 提供 CSS      |
-| `script`   | 属性对象数组，用 `src` 或 `textContent` 提供脚本 |
-| `noscript` | 属性对象数组，用 `innerHTML` 提供内容            |
+| 字段       | 值的结构                                                   |
+| ---------- | ---------------------------------------------------------- |
+| `base`     | 单个 HTML 属性对象                                         |
+| `meta`     | HTML 属性对象数组                                          |
+| `link`     | 属性对象数组，每项用 `href` 指定资源地址                   |
+| `style`    | 属性对象数组，每项用 `textContent` 提供 CSS                |
+| `script`   | 属性对象数组，每项只能填写 `src` 和 `textContent` 中的一项 |
+| `noscript` | 属性对象数组，用 `innerHTML` 提供内容                      |
 
-属性名使用 React 的写法，例如 `charSet`、`noModule`、`httpEquiv`。属性值支持字符串、数字和布尔值，不接受组件或事件回调。内联内容不能包含对应标签的闭合标记，`noscript` 内容需要适用于 HTML 头部。
+属性名使用 React 的写法，例如 `charSet`、`noModule` 和 `httpEquiv`。属性值支持字符串、数字和布尔值，不接受组件或事件回调。`link` 的 `href` 和外部脚本的 `src` 不能为空。
+
+加载外部脚本时填写 `src`，直接写代码时填写 `textContent`。浏览器会忽略带有 `src` 的脚本标签中的内联代码，因此两者同时填写时，Phyllo 会报错。
+
+Phyllo 将内联内容原样写入 HTML。请确保内联内容中没有对应标签的闭合标记。`noscript` 中只能放适用于 HTML 头部的内容。
 
 ### 追加规则 \{#head-appending\}
 
-配置中的标签直接追加到最终 HTML，主题输出的标签不受影响。相同用途的标签可以同时存在，Phyllo 不校验、不去重，也不替换主题标签。
+Phyllo 校验 `head` 配置后，将标签追加到页面头部。即使主题已经输出同类标签，Phyllo 也不会合并、去重或替换它们。
 
 重定向页面不使用 `head` 配置。
 
 ### 自定义样式 \{#custom-css\}
 
-配置中的样式表在主题构建样式之后加载，可以覆盖主题定义的 CSS 变量。主题提供哪些变量以主题文档为准。
+站点配置中的样式表在主题样式之后加载，可以覆盖主题定义的 CSS 变量。可用变量见主题文档。
 
 `head` 只影响输出标签，不会改变 `useSite()` 或 `usePage()` 返回的数据。
 
 ## HTML 语言 \{#lang\}
 
-`lang` 接受一个语言标签，作为 `<html lang>` 的默认值：
+`lang` 接受一个语言标签，作为 `<html lang>` 的默认值。
 
 ```ts
 lang: 'zh-CN',
 ```
 
-TypeScript 检查字段类型，语言标签不合法时构建报错。
+主题通过 `useSite().lang` 读取站点语言，未配置时为 `undefined`。语言标签格式无效时，构建会报错。
 
-`lang` 是主题渲染 `<html lang>` 时的默认值，主题通过 `useSite().lang` 读取。主题已经输出 `lang` 属性时保留主题的值。未配置时值为 `undefined`，框架不补充语言属性。
-
-`lang` 只提供 HTML 属性的默认值，不参与路由或语言识别。不同页面使用不同语言时，由主题决定语言属性和切换方式。
+主题决定各页的 `<html lang>` 属性和语言切换方式。Phyllo 不会补写或替换这个属性，也不会根据 `lang` 生成路由。
 
 ## 重定向 \{#redirects\}
 
-`redirects` 使用精确的站内页面地址：
+`redirects` 将旧路径映射到新路径。每条规则只匹配完整路径，不匹配子路径，也不支持通配符。
 
 ```ts
 redirects: {
   '/': '/zh',
-  '/old-guide': '/zh/guide/getting-started',
+  '/old-guide': '/guide',
+  '/guide': '/zh/guide/getting-started',
 },
 ```
 
-来源和目标以 `/` 开始，除根路径外不带尾斜杠。规则不匹配子路径，也不支持外部网址、通配符、查询参数或锚点。
+来源和目标都使用以 `/` 开头的站内路径。除根路径外，路径不带尾斜杠。中文和空格等字符需要进行 URL 编码。路径中不能包含查询参数或锚点。
 
-目标页面需要存在，循环跳转会导致构建失败。同一地址同时存在源文件和显式重定向时，访问结果以重定向为准。源文件元数据仍可通过 `usePages()` 读取，但不会进入本地搜索索引。只有重定向、没有源文件的地址不会出现在 `usePages()` 中。
+Phyllo 会合并连续的跳转。上例中，访问 `/old-guide` 或 `/guide` 都会直接跳到 `/zh/guide/getting-started`。最终页面不存在或规则形成循环时，构建会报错。
 
-开发服务返回 HTTP 302。构建输出的跳转页在头部立即执行导航，不加载主题与框架脚本，并保留零延迟 `meta refresh`。禁用 JavaScript 时，页面提供手动跳转链接。
+跳转时会保留原链接中的查询参数和锚点。例如，`/old-guide?from=docs#install-cli` 会跳到 `/zh/guide/getting-started?from=docs#install-cli`。
 
-静态跳转页仍需要浏览器再次请求目标页面。托管服务支持 HTTP 重定向时，可以在托管层设置相同规则，直接跳转而不加载中间页面。部署后的状态码取决于托管服务。
+开发服务返回 HTTP 302 响应。静态构建时，Phyllo 为每个旧路径生成独立的 HTML 跳转页。浏览器执行内联脚本完成跳转，无需加载主题。
+
+禁用 JavaScript 时，浏览器通过 `meta refresh` 跳到固定的目标路径。此时无法保留查询参数和锚点。
+
+托管服务支持 HTTP 重定向时，可以在托管层配置相同的规则，省去加载跳转页的请求。
+
+来源路径上已有文章时，重定向优先。文章的元数据仍可通过 `usePages()` 读取，但文章不会进入本地搜索索引。没有源文件的重定向不会出现在 `usePages()` 中。
 
 ## 本地搜索 \{#search\}
 
-`search` 是布尔值，默认 `false`。设置为 `true` 时，构建生成站点的本地搜索索引：
+`search` 是布尔值，默认为 `false`。设为 `true` 后，Phyllo 会在构建时生成本地搜索索引。
 
 ```ts
 search: true,
 ```
 
-索引输出到 `/_phyllo/search.json`，主题通过 [useSearch()](./hooks.mdx#use-search) 取得查询函数读取。不配置或设置为 `false` 时不生成索引，查询返回空结果。
+索引地址为 `/_phyllo/search-<hash>.json`。索引内容决定 `<hash>` 的值。主题通过 [`useSearch()`](./hooks.mdx#use-search) 查询索引，无需指定文件地址。关闭本地搜索后，Phyllo 不生成索引，查询返回空结果。
 
-主题提供搜索界面。这个字段不控制主题接入的远程搜索，各主题自行定义远程服务的连接参数。
+主题负责提供搜索界面。`search` 不影响主题接入的远程搜索。各主题自行定义远程服务的连接参数。
 
-本地索引使用 MiniSearch。索引包含每篇文章的标题、章节标题、正文、代码块和描述。索引来自源文件，不会执行组件收集运行时生成的文字。这个字段没有其他选项，也不需要远程服务。
+Phyllo 只收录有正文且未设置重定向的页面。索引包含页面名称、描述、章节标题、正文和代码块。Phyllo 从源文件中提取内容，跳过组件在运行时生成的文字。浏览器使用 MiniSearch 查询索引。
 
-主题侧的搜索界面和选项见 [搜索](../themes/search.mdx)。
+搜索界面和查询选项见 [为主题添加本地搜索](../themes/search.mdx)。
+
+## 静态文件 \{#static\}
+
+`static` 的类型是 `Record<string, string>`。每一项将一个目录中的文件发布到指定的站内路径，保留文件名和子目录结构。
+
+- **键** 是站内路径前缀，例如 `/demo/`。前缀以 `/` 开头和结尾。中文和空格等字符需要 URL 编码。前缀不能是根路径 `/`，也不能以 `/_phyllo/` 开头。前缀中不能包含通配符、查询参数或锚点。
+- **值** 是相对于站点根目录的路径，例如 `../demo/dist`。源目录可以位于站点外。启动预览或构建时，源目录必须已存在，且不能与 `outdir` 或 `.phyllo/` 重叠。
+
+Phyllo 也会发布目录中的 **隐藏文件**。请只映射可以公开的目录。如果文件的访问地址或输出路径与页面、重定向或其他文件冲突，Phyllo 会报错。
+
+使用示例见 [发布其他目录中的文件](../guide/links-and-assets.mdx#static)。
 
 ## Markdown 扩展 \{#markdown\}
 
 Markdown 与 MDX 默认支持表格、任务列表和 frontmatter。Shiki 在构建时完成代码高亮，浏览器不加载 Shiki。
 
-额外的内容处理插件通过 `remarkPlugins` 或 `rehypePlugins` 配置。插件安装后需要在配置文件中导入。
+要添加内容处理插件，请先安装插件并在配置文件中导入，再将插件加入 `remarkPlugins` 或 `rehypePlugins`。
 
-自定义 `rehypePlugins` 在内置高亮之后执行。Phyllo 随后根据最终的语法树判断正文是否存在，并生成页面标题、标题锚点和搜索索引。依赖标题 `id` 的插件需要先配置生成 `id` 的插件，例如在 `rehype-autolink-headings` 前配置 `rehype-slug`。使用其他高亮插件时，设置 `markdown.highlight: false`，避免重复处理。
+自定义 `rehypePlugins` 在内置高亮之后执行。Phyllo 随后根据最终的语法树判断页面是否有正文，并生成页面标题、标题锚点和搜索索引。
+
+如果插件依赖标题的 `id`，请先配置生成 `id` 的插件。例如，将 `rehype-slug` 放在 `rehype-autolink-headings` 之前。
+
+如果使用其他高亮插件，请设置 `markdown.highlight: false`，避免重复处理。

@@ -1,81 +1,83 @@
+---
+description: Set the site title, language, theme, redirects, local search, and head tags in phyllo.config.ts.
+---
+
 # Site configuration \{#configuration\}
 
-`phyllo.config.ts` holds the shared settings for the site, including the theme, title, description, and HTML language. The directory that contains this file is the site root.
+`phyllo.config.ts` holds site-wide settings such as the theme, title, description, and HTML language. The directory that contains this file is the site root.
 
-## Config file \{#config-file\}
+## The configuration file \{#config-file\}
 
-Using the local theme created in the quick start, the configuration looks like this:
+If you created a local theme in [Getting started](./getting-started.mdx), you can set the site title, description, and language like this.
 
 ```ts
-import { defineConfig } from '@phyllo/core';
+import type { Config } from '@phyllo/core';
 
-export default defineConfig({
+export default {
   theme: 'phyllo-theme-my-theme',
   title: 'My site',
-  description: 'Installation steps and usage examples for the project.',
-  lang: 'en-US',
-});
+  description: 'Installation instructions and examples for my project.',
+  lang: 'en',
+} satisfies Config;
 ```
 
-When you change settings, keep the `import` line and `export default defineConfig(...)`, and edit only the fields inside the braces. The field name is to the left of the colon, and the value is to the right. Titles, descriptions, and package names go inside quotes, and fields are separated by commas.
+The default export is a configuration object. With `satisfies Config`, your editor can suggest available options and flag typos and type errors.
 
-`defineConfig()` provides editor hints for the fields. Save the configuration while the dev server is running, and the browser refreshes automatically. If a field is wrong, the terminal points out the file and field name, and you can fix it as suggested.
+Bun loads `phyllo.config.ts` directly. The development server rebuilds your site when you edit the configuration file or a local module it imports. For example, if the configuration includes `import options from './options.json'`, saving `options.json` updates the preview.
 
-`package.json`, `bun.lock`, and `tsconfig.json` manage dependencies and types, and you do not need to edit them while writing.
+The server doesn’t watch files you read with `Bun.file()` or `readFile()`. After editing one of these files, save `phyllo.config.ts` again or restart the server.
 
 ## Site title and description \{#metadata\}
 
-`title` is the site title, and `description` is the default description for the site. Themes read them through `useSite()`. The theme renders the page title and description. When the theme does not define the corresponding values, these two fields from the site configuration are used.
+`title` sets the site name and `description` provides a default page description.
 
-Articles can also set these two fields at the top of their own file. For the rules on which value wins, see [Page metadata](./frontmatter.mdx).
+The local theme from *Getting started* displays the site title in the header and the current page title in the browser tab. It uses the site description for pages without one of their own.
 
-## Choosing a theme \{#theme\}
+To give an article its own title and description, add [frontmatter](./frontmatter.mdx) at the top of the file.
 
-`theme` takes the package name of an installed theme. The example above refers to the local theme in `themes/my-theme/`. If you used a different theme name when creating the project, keep the package name that was generated.
+## Choose a theme \{#theme\}
 
-To switch themes, install the new theme first. For the steps, see [Installing and using themes](../themes/installation.mdx). Each theme defines its own display settings, such as the navigation and the homepage.
+Set `theme` to the name of an installed theme package. The example above uses the local theme in `themes/my-theme/`. If you chose another name when creating the project, keep the package name the CLI generated.
+
+[Install the new theme](../themes/installation.mdx) before switching to it. Each theme defines its own settings for navigation, the homepage, and other parts of the layout.
 
 ## HTML language \{#lang\}
 
-`lang` provides the default value for the page's `<html lang>` attribute, for example:
+Set `lang` to a valid language tag. The theme can use it as the default value of `<html lang>`.
 
 ```ts
-lang: 'en-US',
+lang: 'en',
 ```
 
-The field only accepts a string, and it must be a valid language tag. Themes read it through `useSite().lang` and use it as the default for `<html lang>`. If the theme already defines a language, the theme wins. If the whole site uses one language, set it here. For a multilingual site, the theme outputs the language attribute for each content scope.
-
-Browsers use `<html lang>` to learn the language of a page. This field does not take part in routing. When your content uses multiple languages, the theme decides each page's language and how readers switch between them.
+Browsers use `<html lang>` to identify the language of a page. Changing `lang` leaves page URLs intact. On multilingual sites, the theme determines each page’s language and how readers switch languages.
 
 ## Redirects \{#redirects\}
 
-`redirects` points one page URL to another:
+Use `redirects` to keep old links working when you move an article. For example, after moving `content/install.mdx` to `content/guide/install.mdx`, add this rule to `phyllo.config.ts`.
 
 ```ts
 redirects: {
-  '/': '/en',
+  '/install': '/guide/install',
 },
 ```
 
-Both the source and the target are page URLs within the site. They start with `/` and have no trailing slash except for the root path. Rules do not support external links, wildcards, query parameters, or anchors, and the target page must exist. The dev server returns a 302, and the build output is a redirect page with `meta refresh`.
-
-For the full rules and error cases, see [Site configuration reference](../reference/configuration.mdx#redirects).
+The old path goes on the left and the new path on the right. Use paths within the site and omit file extensions. See the [configuration reference](../reference/configuration.mdx#redirects) for how redirects handle query strings and anchors.
 
 ## Local search \{#search\}
 
-Turn on the search index when a theme needs to query local content through Phyllo:
+Enable the local search index if your theme uses Phyllo to search the site.
 
 ```ts
 search: true,
 ```
 
-When enabled, the build generates a local search index, and themes read it through the query function from `useSearch()`. When it is not configured, the value is `false`, no index is generated, and queries return no results.
+Phyllo generates the index whenever you preview or build the site. The theme controls the search interface. The local theme from *Getting started* has no search box. With the index enabled, the [documentation theme](../themes/docs/search.mdx#local-search) shows a search button by default.
 
-This switch does not control remote search integrated by a theme. When you use a service such as Algolia, configure the service parameters as described by the theme and leave local search off. For the field description, see [Site configuration reference](../reference/configuration.mdx#search).
+Local search is off by default. If you use a hosted search service such as Algolia, follow your theme’s setup instructions and leave local indexing off.
 
 ## Head tags \{#head\}
 
-`head` appends tags to the page head, such as a favicon and a custom stylesheet:
+Use `head` to add tags to the page’s `<head>`, for example to load a favicon or a custom stylesheet.
 
 ```ts
 head: {
@@ -83,8 +85,8 @@ head: {
 },
 ```
 
-The file in the example lives in `public/`, so its URL is `/favicon.svg`. You can also use external URLs in the configuration. For the supported tag types and the append rules, see [Site configuration reference](../reference/configuration.mdx#head).
+This example uses `/favicon.svg` because the file lives in `public/`. You can also use external URLs. The [configuration reference](../reference/configuration.mdx#head) lists supported tags and explains how Phyllo adds them to the page.
 
 ## Next steps \{#next-steps\}
 
-Once the site information is set up, you can start writing articles. To learn how files map to pages, see [Pages and routing](./routing.mdx). For how to write content, see [Writing articles](./writing.mdx).
+See [Pages and routes](./routing.mdx) to learn how files become pages, then [Writing articles](./writing.mdx) to start adding content.

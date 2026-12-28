@@ -1,67 +1,68 @@
+---
+description: Look up every phyllo.config.ts option and its default, including rules for redirects, static files, search, and Markdown plugins.
+---
+
 # Site configuration reference \{#configuration-reference\}
 
-Phyllo reads `phyllo.config.ts` from the site root. For examples of common settings, see [Site configuration](../guide/configuration.mdx). This page lists every field and the rules for handling them.
+Phyllo reads `phyllo.config.ts` from the site root. This reference covers all options and how Phyllo handles them. See [Site configuration](../guide/configuration.mdx) for common examples.
 
-## Config format \{#format\}
+## File format \{#format\}
 
-The config file exports an object by default, and `defineConfig` from `@phyllo/core` provides type hints:
+Export a configuration object as the default export of `phyllo.config.ts`. Use the `Config` type from `@phyllo/core` to check the fields.
 
 ```ts
-import { defineConfig } from '@phyllo/core';
+import type { Config } from '@phyllo/core';
 
-export default defineConfig({
+export default {
   theme: 'phyllo-theme-docs',
   title: 'My project',
-  description: 'Installation steps and a usage guide for the project.',
-  lang: 'en-US',
-});
+  description: 'Installation instructions and a user guide for the project.',
+  lang: 'en',
+} satisfies Config;
 ```
 
-The same entry point also exports the `Config` type. Each theme defines the format of its own theme settings. The docs theme stores the navigation and home page content in the home page frontmatter.
+Each theme defines its own settings. The documentation theme reads navigation and homepage content from the homepage’s frontmatter.
 
-## Field overview \{#options\}
+## Options \{#options\}
 
-| Field                    | Default     | Description                            |
-| ------------------------ | ----------- | -------------------------------------- |
-| `theme`                  | Required    | Package name of an installed theme     |
-| `title`                  | `undefined` | Site name                              |
-| `description`            | `undefined` | Default description for pages          |
-| `head`                   | `{}`        | Extra HTML head tags                   |
-| `lang`                   | `undefined` | Default value for the HTML language    |
-| `redirects`              | `{}`        | Redirect mapping between page URLs     |
-| `search`                 | `false`     | Whether to generate the local index    |
-| `content`                | `'content'` | Content directory relative to the root |
-| `outdir`                 | `'dist'`    | Output directory relative to the root  |
-| `markdown.highlight`     | `true`      | Highlight code blocks with Shiki       |
-| `markdown.remarkPlugins` | `[]`        | Markdown processing plugins            |
-| `markdown.rehypePlugins` | `[]`        | HTML syntax tree processing plugins    |
+| Option                   | Default     | Purpose                                                    |
+| ------------------------ | ----------- | ---------------------------------------------------------- |
+| `theme`                  | Required    | Package name of an installed theme                         |
+| `title`                  | `undefined` | Site name                                                  |
+| `description`            | `undefined` | Default page description                                   |
+| `head`                   | `{}`        | Additional HTML head tags                                  |
+| `lang`                   | `undefined` | Default HTML language                                      |
+| `redirects`              | `{}`        | Mappings from old page URLs to new ones                    |
+| `search`                 | `false`     | Whether to generate the local search index                 |
+| `content`                | `'content'` | Content directory relative to the site root                |
+| `outdir`                 | `'dist'`    | Build output directory relative to the site root           |
+| `static`                 | `{}`        | Mappings from site URL prefixes to static file directories |
+| `markdown.highlight`     | `true`      | Syntax highlighting for code blocks with Shiki             |
+| `markdown.remarkPlugins` | `[]`        | Plugins that process Markdown                              |
+| `markdown.rehypePlugins` | `[]`        | Plugins that transform the HTML syntax tree                |
 
-When you omit a field, a value of `undefined` means the field is not configured, and the other fields use the defaults in the table above.
+Use the package name for `theme` even when the theme is local.
 
-`theme` takes a package name, and local themes are referenced by package name too. `content` and `outdir` live inside the site, and the output directory needs to stay separate from the content, assets, and dependency directories.
+Both `content` and `outdir` must be subdirectories of the site. After a successful build, Phyllo replaces the entire `outdir`.
+
+The output directory must not overlap the content directory, static file directories, or theme packages. The same restriction applies to `public/`, `themes/`, `node_modules/`, `.phyllo/`, and `.git/`.
 
 ## Title and description \{#metadata\}
 
-Phyllo reads `title` and `description` from the frontmatter. These two fields provide the metadata of the current page. The fields with the same names in the site configuration provide the site name and the default description.
+The site’s `title` and `description` provide its name and default description. Themes read these values with `useSite()` and the current page’s title and description with `usePage()`.
 
-The page name is determined in this order:
+If a page has neither a frontmatter `title` nor a level-one heading with static text, `index.md` and `index.mdx` use the site title when available. Other articles use the filename without its extension. See [Set the title](../guide/frontmatter.mdx#title) for the full order.
 
-1. `title` in the frontmatter.
-2. The first level-1 heading in the body.
-3. The file name.
-
-An `index.md` or `index.mdx` without a title uses the site `title`. The page description comes from the frontmatter `description`. When the theme renders the description tag and the page has no description, it uses the site `description`.
-
-The theme outputs the page title and description. When the theme does not define the corresponding values, the `title` and `description` from the site configuration are used.
+A page’s own description comes only from `description` in frontmatter. Themes decide how to render `<title>` and `<meta name="description">`. For example, the documentation theme uses `page.description ?? site.description`. Phyllo doesn’t add either tag automatically.
 
 ## Head tags \{#head\}
 
-`head` adds HTML head tags to content pages, such as stylesheets, icons, and scripts:
+Use `head` to add tags such as stylesheets, icons, and scripts to the HTML head of content pages.
 
 ```ts
-import { defineConfig } from '@phyllo/core';
+import type { Config } from '@phyllo/core';
 
-export default defineConfig({
+export default {
   theme: 'phyllo-theme-docs',
   title: 'My project',
   head: {
@@ -72,85 +73,111 @@ export default defineConfig({
     meta: [{ name: 'theme-color', content: '#2563eb' }],
     script: [{ src: '/analytics.js', defer: true }],
   },
-});
+} satisfies Config;
 ```
 
-Files in the example live in the site's `public/` directory and are copied to the output directory as-is. You can also use external URLs in the configuration.
+The example uses files in the site’s `public/` directory. Phyllo copies them unchanged into the output directory. You can also use external URLs.
 
-| Field      | Value structure                                                       |
-| ---------- | --------------------------------------------------------------------- |
-| `base`     | A single HTML attribute object                                        |
-| `meta`     | Array of HTML attribute objects                                       |
-| `link`     | Array of attribute objects, each with `href`                          |
-| `style`    | Array of attribute objects, each with CSS in `textContent`            |
-| `script`   | Array of attribute objects, with the script in `src` or `textContent` |
-| `noscript` | Array of attribute objects, with content in `innerHTML`               |
+| Field      | Value                                                                          |
+| ---------- | ------------------------------------------------------------------------------ |
+| `base`     | A single object of HTML attributes                                             |
+| `meta`     | An array of attribute objects                                                  |
+| `link`     | An array of attribute objects, each with an `href` for the resource URL        |
+| `style`    | An array of attribute objects with CSS in `textContent`                        |
+| `script`   | An array of attribute objects, each with exactly one of `src` or `textContent` |
+| `noscript` | An array of attribute objects with content in `innerHTML`                      |
 
-Attribute names use React's spelling, such as `charSet`, `noModule`, and `httpEquiv`. Attribute values accept strings, numbers, and booleans, and do not accept components or event callbacks. Inline content cannot contain the closing tag of the corresponding element, and `noscript` content needs to be valid for the HTML head.
+Use React attribute names such as `charSet`, `noModule`, and `httpEquiv`. Values can be strings, numbers, or Booleans. Components and event handlers aren’t supported. A link’s `href` and an external script’s `src` must be nonempty.
 
-### Append rules \{#head-appending\}
+Use `src` for an external script or `textContent` for inline code. Browsers ignore inline code on script tags with a `src`, so Phyllo reports an error if you specify both.
 
-Tags from the configuration are appended to the final HTML directly, and tags output by the theme are not affected. Tags for the same purpose can exist at the same time. Phyllo does not validate, deduplicate, or replace theme tags.
+Phyllo writes inline content directly to HTML. It must not contain the corresponding closing tag. Only use content valid in the HTML head inside `noscript`.
 
-Redirect pages do not use the `head` configuration.
+### How Phyllo adds head tags \{#head-appending\}
 
-### Custom styles \{#custom-css\}
+Phyllo validates the `head` configuration and appends its tags to the page head. Tags the theme already rendered remain in place, even if the new tags duplicate them. Phyllo doesn’t merge, deduplicate, or replace tags.
 
-Stylesheets from the configuration load after the theme's built styles and can override the CSS variables the theme defines. For which variables a theme provides, see the theme documentation.
+Redirect pages ignore `head`.
 
-`head` only affects the output tags and does not change the data returned by `useSite()` or `usePage()`.
+### Custom stylesheets \{#custom-css\}
+
+Configured stylesheets load after the theme’s bundled styles, so you can override its CSS variables. Check the theme’s documentation for available variables.
+
+`head` affects only the tags in the output. It leaves the data returned by `useSite()` and `usePage()` unchanged.
 
 ## HTML language \{#lang\}
 
-`lang` accepts a language tag and provides the default for `<html lang>`:
+Set `lang` to a language tag to provide the default for `<html lang>`.
 
 ```ts
-lang: 'en-US',
+lang: 'en',
 ```
 
-TypeScript checks the field type, and the build reports an error when the language tag is invalid.
+Themes read the site language from `useSite().lang`, which is `undefined` when omitted. An invalid language tag causes a build error.
 
-`lang` is the default when a theme renders `<html lang>`, and the theme reads it through `useSite().lang`. When the theme already outputs a `lang` attribute, the theme's value is kept. When the field is not configured, the value is `undefined`, and the framework does not add a language attribute.
-
-`lang` only provides the default for the HTML attribute and does not take part in routing or language detection. When different pages use different languages, the theme decides the language attribute and how readers switch between languages.
+The theme sets `<html lang>` on each page and handles language switching. Phyllo leaves the attribute untouched and doesn’t generate routes from `lang`.
 
 ## Redirects \{#redirects\}
 
-`redirects` uses exact page URLs within the site:
+`redirects` maps old paths to new ones. Each rule matches one exact path. Rules don’t extend to child paths or support wildcards.
 
 ```ts
 redirects: {
   '/': '/en',
-  '/old-guide': '/en/guide/getting-started',
+  '/old-guide': '/guide',
+  '/guide': '/en/guide/getting-started',
 },
 ```
 
-Sources and targets start with `/` and have no trailing slash except for the root path. Rules do not match subpaths and do not support external URLs, wildcards, query parameters, or anchors.
+Use site paths starting with `/` for both source and target. Omit trailing slashes except for the root. Percent-encode spaces and non-ASCII characters. Leave query strings and anchors out of the rules.
 
-The target page must exist, and a redirect cycle fails the build. When a source file and an explicit redirect share the same URL, the redirect wins. The source file metadata is still readable through `usePages()`, but it does not enter the local search index. A URL that only has a redirect and no source file does not appear in `usePages()`.
+Phyllo collapses redirect chains. In this example, both `/old-guide` and `/guide` lead directly to `/en/guide/getting-started`. A missing final destination or a redirect loop causes a build error.
 
-The dev server returns HTTP 302. The build output contains a redirect page with `meta refresh`, and the status code after deployment depends on the hosting service.
+Redirects preserve the original query string and anchor. For example, `/old-guide?from=docs#install-cli` becomes `/en/guide/getting-started?from=docs#install-cli`.
+
+The development server responds with HTTP 302. A static build generates a separate HTML page for each old path. Its inline script redirects without loading the theme.
+
+With JavaScript disabled, the browser uses `meta refresh` to open the fixed destination and loses the query string and anchor.
+
+If your host supports HTTP redirects, you can set up the same rules there to skip loading the redirect pages.
+
+A redirect takes precedence over an article at the source path. The article’s metadata remains available through `usePages()`, but the article drops out of the local search index. Redirects without source files don’t appear in `usePages()`.
 
 ## Local search \{#search\}
 
-`search` is a boolean and defaults to `false`. When set to `true`, the build generates the site's local search index:
+`search` is a Boolean that defaults to `false`. Set it to `true` to generate a local search index when building the site.
 
 ```ts
 search: true,
 ```
 
-The index is written to `/_phyllo/search.json`, and themes read it through the query function from [useSearch()](./hooks.mdx#use-search). When the field is not configured or set to `false`, no index is generated, and queries return empty results.
+Phyllo serves the index at `/_phyllo/search-<hash>.json`, where `<hash>` depends on the index contents. Themes query it through [`useSearch()`](./hooks.mdx#use-search) without specifying the URL.
 
-The theme provides the search interface. This field does not control remote search that a theme integrates, and each theme defines its own connection parameters for remote services.
+When search is off, Phyllo skips index generation and queries return no results.
 
-The local index uses MiniSearch. The index covers each article's title, section headings, body, code blocks, and description. The index comes from source files and does not run components to collect text generated at runtime. This field has no other options and needs no remote service.
+The theme provides the search interface. This option is independent of remote search providers, which each theme configures separately.
 
-For the search interface and options on the theme side, see [Local search](../themes/search.mdx).
+Phyllo indexes only pages with body content that don’t redirect elsewhere. It extracts page titles, section headings, body text, code blocks, and page descriptions from source files. The index excludes text generated by components at runtime. The browser searches the index with MiniSearch.
+
+See [Add local search to a theme](../themes/search.mdx) for UI and query examples.
+
+## Static files \{#static\}
+
+`static` has the type `Record<string, string>`. Each entry publishes a directory under a URL prefix, preserving filenames and subdirectories.
+
+- The **key** is a site URL prefix such as `/demo/`. Start and end it with `/` and percent-encode spaces and non-ASCII characters. The root `/` and paths starting with `/_phyllo/` are reserved. Wildcards, query strings, and anchors aren’t allowed.
+- The **value** is a directory path relative to the site root, such as `../demo/dist`. The directory can be outside the site. It must exist before you start a preview or build and must not overlap `outdir` or `.phyllo/`.
+
+Phyllo also publishes **hidden files**. Map only directories you intend to make public. Phyllo reports an error if a file’s public URL or output path conflicts with a page, redirect, or another file.
+
+For an example, see [Publish files from another directory](../guide/links-and-assets.mdx#static).
 
 ## Markdown extensions \{#markdown\}
 
-Markdown and MDX support tables, task lists, and frontmatter by default. Shiki highlights code at build time, and the browser does not load Shiki.
+Markdown and MDX support tables, task lists, and frontmatter by default. Shiki highlights code at build time, so browsers don’t need to load it.
 
-Extra content processing plugins are configured through `remarkPlugins` or `rehypePlugins`. After you install a plugin, import it in the config file.
+To add processing steps, install the plugins, import them in the configuration file, and add them to `remarkPlugins` or `rehypePlugins`.
 
-Custom `rehypePlugins` run after the built-in highlighting. When you use another highlighting plugin, set `markdown.highlight: false` to avoid processing code twice.
+Custom `rehypePlugins` run after the built-in syntax highlighter. Phyllo then uses the final syntax tree to detect body content and generate page titles, heading anchors, and the search index.
+
+If a plugin relies on a heading’s `id`, place a plugin that generates IDs earlier in the list. For example, put `rehype-slug` before `rehype-autolink-headings`. If you use a different syntax highlighter, set `markdown.highlight: false` to avoid processing code blocks twice.
