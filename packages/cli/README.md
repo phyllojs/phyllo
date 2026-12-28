@@ -6,7 +6,7 @@ English | [中文](./README.zh.md)
 
 ## Install
 
-Requires Bun 1.4 or later.
+Requires Bun 1.5 or later.
 
 ```sh
 bun add --global @phyllo/cli
@@ -21,8 +21,6 @@ bun install
 phyllo dev
 ```
 
-Commands:
-
 | Command                    | Description                      |
 | -------------------------- | -------------------------------- |
 | `phyllo init [directory]`  | Create a site                    |
@@ -31,6 +29,6 @@ Commands:
 | `phyllo sync [directory]`  | Generate content directory types |
 | `phyllo theme <directory>` | Create a theme package           |
 
-`dev`, `build`, and `sync` default to the current directory. Sites created with `bun create phyllo` also include `bun run dev`, `bun run build`, and `bun run sync` scripts. Run `phyllo --help` or `phyllo <command> --help` for all options.
+`dev`, `build`, and `sync` default to the current directory and use the site’s copy of `@phyllo/core`. Updating the global CLI leaves that version unchanged.
 
-See the [CLI reference](https://phyllo.js.org/en/reference/cli).
+Run `phyllo <command> --help` for options or see the [CLI reference](https://phyllo.js.org/en/reference/cli).

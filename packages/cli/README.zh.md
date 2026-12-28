@@ -6,7 +6,7 @@
 
 ## 安装
 
-需要 Bun 1.4 或更高版本。
+需要 Bun 1.5 或更高版本。
 
 ```sh
 bun add --global @phyllo/cli
@@ -21,8 +21,6 @@ bun install
 phyllo dev
 ```
 
-命令：
-
 | 命令                       | 说明             |
 | -------------------------- | ---------------- |
 | `phyllo init [directory]`  | 创建站点         |
@@ -31,6 +29,6 @@ phyllo dev
 | `phyllo sync [directory]`  | 生成内容目录类型 |
 | `phyllo theme <directory>` | 创建主题包       |
 
-`dev`、`build` 和 `sync` 默认使用当前目录。用 `bun create phyllo` 创建的站点也包含 `bun run dev`、`bun run build` 和 `bun run sync` 脚本。运行 `phyllo --help` 或 `phyllo <command> --help` 查看全部选项。
+`dev`、`build` 和 `sync` 默认在当前目录运行，使用站点安装的 `@phyllo/core`。更新全局命令行工具不会升级站点的核心包。
 
-命令与选项说明见 [命令行工具](https://phyllo.js.org/zh/reference/cli)。
+运行 `phyllo <command> --help` 查看命令选项，或查阅 [命令行工具](https://phyllo.js.org/zh/reference/cli)。

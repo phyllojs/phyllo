@@ -1,23 +1,27 @@
-# Command line tool \{#cli\}
+---
+description: Find the commands and options for creating, previewing, and building sites, syncing types, and generating theme packages.
+---
 
-`@phyllo/cli` provides the Phyllo command line tool, with the command name `phyllo`. You use it to create sites, start the dev server, build the site, and generate theme templates.
+# Command-line reference \{#cli\}
 
-If you are setting up your first site, start with [Getting started](../guide/getting-started.mdx). This page collects the commands and options for reference.
+The `@phyllo/cli` package provides the `phyllo` command. Use it to create sites, start a local preview, build static files, and generate theme templates.
 
-## Installation \{#installation\}
+If you’re creating your first site, start with [Getting started](../guide/getting-started.mdx). This page lists the commands and options for quick reference.
 
-Installing the command line tool globally is recommended, and the examples below all use the `phyllo` command. You need [Bun 1.4 or later](https://bun.com/docs/installation) first:
+## Install the CLI \{#installation\}
+
+Install [Bun 1.5 or later](https://bun.com/docs/installation) first. We recommend installing the CLI globally so you can run `phyllo` directly as shown in the examples.
 
 ```sh
 bun add --global @phyllo/cli
 phyllo --version
 ```
 
-If the terminal says it cannot find `phyllo`, add the executable directory to `PATH` as described in the Bun installation instructions.
+If your terminal can’t find `phyllo`, follow Bun’s installation instructions to add the executable directory to your `PATH`.
 
-## Creating a project \{#init\}
+## Create a project \{#init\}
 
-`init` creates the project files and declares the framework, the command line tool, and the theme you choose as dependencies:
+`init` creates the project files and declares dependencies on the framework, CLI, and selected theme.
 
 ```sh
 phyllo init my-site --theme phyllo-theme-docs
@@ -25,97 +29,113 @@ cd my-site
 bun install
 ```
 
-`my-site` is the project directory. Later dev, build, and sync commands run in the project root by default, which is the directory that contains `phyllo.config.ts`.
+`my-site` is the project directory. By default, run preview, build, and sync commands from the project root, the directory containing `phyllo.config.ts`.
 
-When you omit the directory argument, `init` asks for the project name and uses `my-site` as the default. Use `phyllo init .` to initialize the current directory. The target directory must be empty or contain only `.git`. The directory name must work as an npm package name, using lowercase letters, digits, and hyphens, for example `my-site`.
+Omit the directory argument to have `init` prompt for a project name. The default is `my-site`. Use `phyllo init .` to initialize the current directory.
 
-`--theme` or `-t` sets the theme package name. When you omit it, you can choose the official docs theme or a custom theme. If you choose a custom theme, enter the theme name, for example `my-theme`. The tool creates `themes/my-theme/`, uses the package name `phyllo-theme-my-theme`, and generates a basic layout.
+The target directory must be empty or contain only `.git`. Choose a valid npm package name for the directory, using lowercase letters, digits, and hyphens, as in `my-site`.
 
-## Starting the dev server \{#dev\}
+Use `--theme` or `-t` to specify a published theme package. If you omit the option, the CLI offers two choices.
+
+- **Documentation** uses `phyllo-theme-docs` and adds the sample article to the homepage navigation.
+- **Custom theme** creates a local theme. Entering `my-theme` generates a package named `phyllo-theme-my-theme` in `themes/my-theme/`.
+
+## Start a preview \{#dev\}
 
 ```sh
 phyllo dev
 ```
 
-The command reads the site configuration, starts the local dev server, and updates pages after you save a file. The terminal shows the address, and `Ctrl+C` stops the server.
+The command reads your site configuration, starts the development server, and updates pages as you save files. Open the URL printed in your terminal. Press `Ctrl+C` to stop the server.
 
-Use options to set the port and the listen address:
+If an article contains a broken relative link or invalid MDX syntax, that article and any pages that import it display an error. Other pages remain available and continue to update. Fix the error and save the file to refresh the affected pages automatically.
+
+Configuration errors, [route conflicts](../guide/routing.mdx#conflicts), and bundling failures interrupt the preview for the entire site. For example, if an `import` in an MDX file points to a missing component, Bun can’t finish bundling the site.
+
+Use the following options to set the port and listening address.
 
 ```sh
 phyllo dev --port 3002 --host 0.0.0.0
 ```
 
-| Option         | Default     | Description                                           |
-| -------------- | ----------- | ----------------------------------------------------- |
-| `--port`, `-p` | `3000`      | Server port. `0` assigns a port automatically         |
-| `--host`       | `localhost` | Listen address. `0.0.0.0` allows local network access |
+| Option         | Default     | Description                                                               |
+| -------------- | ----------- | ------------------------------------------------------------------------- |
+| `--port`, `-p` | `3000`      | Server port. Use `0` to assign an available port automatically.           |
+| `--host`       | `localhost` | Listening address. Use `0.0.0.0` to allow access from your local network. |
 
-## Building the site \{#build\}
+## Build the site \{#build\}
 
 ```sh
 phyllo build
 ```
 
-The command writes the static files to `dist/` by default and exits when done. For deployment steps, see [Deployment](../guide/deployment.mdx).
+The command writes the site to `dist/` by default. Set `outdir` to change the output directory. See [Deployment](../guide/deployment.mdx) for hosting instructions.
 
-`dist/` is a generated directory, not a place for files you write by hand. You can change the output location with `outdir`.
+Phyllo replaces the entire output directory only after writing all files successfully. A failure while compiling an article, reading an asset, or writing a file leaves the previous build intact. Keep hand-written files out of the output directory.
 
-## Syncing type declarations \{#sync\}
+## Sync type declarations \{#sync\}
 
 ```sh
 phyllo sync
 ```
 
-The command reads the content and writes the page URLs and content directories to `.phyllo/types.d.ts`. The generated declarations provide editor hints for `usePages()` and the `directory` option of the query function.
+`sync` scans the content directory and writes types for page URLs and content directories to `.phyllo/types.d.ts`. It reports an error if multiple source files map to the same URL or if a page uses `/_phyllo` or any path under it.
 
-`dev` and `build` update this file automatically, so you do not need to run the command on its own.
+`sync` skips article compilation. Run `phyllo dev` or `phyllo build` to check [relative Markdown links](../guide/links-and-assets.mdx#link-checks), redirect targets, and [output path conflicts](../guide/routing.mdx#conflicts).
 
-## Creating a theme \{#theme\}
+Both `dev` and `build` update the file automatically. Run `phyllo sync` if you need route types before your first preview or build.
+
+## Create a theme \{#theme\}
 
 ```sh
-phyllo theme themes/my-theme --package phyllo-theme-local
+phyllo theme themes/local
 ```
 
-The command generates a theme package, TypeScript configuration, and layout components. `--package` or `-n` sets the package name, and when omitted, `phyllo-theme-<directory name>` is used.
+The command generates a theme package, TypeScript configuration, and layout component in a new or empty directory. The default package name is `phyllo-theme-<directory-name>`, here `phyllo-theme-local`. Use `--package` or `-n` to choose a different name.
 
-The generated theme must be added to the site dependencies before you can use it. For the steps, see [Customizing themes](../themes/customization.mdx) and [Writing a theme](../themes/development.mdx).
+Add the generated theme to your site’s dependencies before using it. See [Customize a theme](../themes/customization.mdx) and [Build a theme](../themes/development.mdx).
 
-## Command help \{#help\}
+## Get help \{#help\}
 
-`--help` lists the available commands, and each command has its own help too:
+Use `--help` to list available commands or see help for a specific command.
 
 ```sh
 phyllo --help
 phyllo dev --help
 ```
 
-## Specifying the site directory \{#directory\}
+## Specify the site directory \{#directory\}
 
-`dev`, `build`, and `sync` accept an optional directory argument that defaults to the current directory:
+`dev`, `build`, and `sync` accept an optional directory argument. They default to the current directory.
 
 ```sh
 phyllo build ./my-site
 ```
 
-Relative paths are resolved from the current directory when you run the command. The target directory must contain `phyllo.config.ts` and have the site dependencies installed.
+Use an absolute path or a path relative to the current directory. Phyllo switches to the site root, loads the copy of `@phyllo/core` installed there, and reads `phyllo.config.ts`.
 
-## Using the project-local version \{#scripts\}
+In this example, `Bun.file('./package.json')` in the configuration file reads `my-site/package.json`. The same rule applies to `dev` and `sync`.
 
-Use the project-local installation when you need to pin the command line tool version for different sites or when a hosting platform builds the site automatically. The init tool already adds the command line tool to the project dependencies and provides these scripts:
+## Use the project’s CLI version \{#scripts\}
 
-| Project script  | Command        |
-| --------------- | -------------- |
-| `bun run dev`   | `phyllo dev`   |
-| `bun run build` | `phyllo build` |
-| `bun run sync`  | `phyllo sync`  |
+Use project scripts to pin the CLI version. The generated project already lists `@phyllo/cli` and `@phyllo/core` as development dependencies. For a site you created manually, install both with `bun add --dev @phyllo/cli @phyllo/core`.
 
-Bun uses the project-local command line tool when it runs these scripts. You can reach other commands through `bun run phyllo`, for example `bun run phyllo --version`. In a project you created by hand, install the command line tool and the config entry with `bun add --dev @phyllo/cli @phyllo/core`.
+| Project script      | Command        |
+| ------------------- | -------------- |
+| `bun run dev`       | `phyllo dev`   |
+| `bun run build`     | `phyllo build` |
+| `bun run sync`      | `phyllo sync`  |
+| `bun run typecheck` | `tsc --noEmit` |
 
-Running `phyllo` directly uses the global installation, and project scripts use the project-local version. Options after a script are passed to the command line tool, for example `bun run dev --port 3002`. The `run` in `bun run build` is required, since `bun build` is Bun's own bundling command.
+Running `phyllo` directly uses the global CLI. Project scripts use the local version. Both load `@phyllo/core` from the target site. Updating the global CLI leaves the site’s core package at its installed version.
 
-## Creating through Bun \{#create-project\}
+Options after a script name pass through to the CLI, as in `bun run dev --port 3002`.
 
-You can also create a project directly:
+Keep `run` in `bun run build` because `bun build` invokes Bun’s own bundler. For other CLI commands, use `bun run phyllo`, for example `bun run phyllo --version`.
+
+## Create a site with Bun \{#create-project\}
+
+You can also create a project directly with Bun.
 
 ```sh
 bun create phyllo my-site --theme phyllo-theme-docs
@@ -124,4 +144,4 @@ bun install
 bun run dev
 ```
 
-`bun create phyllo` downloads and runs `create-phyllo`, so you do not need to install the global command line tool first. It uses the same init logic as `phyllo init`, and you can use either one.
+`bun create phyllo` downloads and runs `create-phyllo` without a global CLI installation. It uses the same setup process as `phyllo init`. Choose whichever command suits your workflow.
