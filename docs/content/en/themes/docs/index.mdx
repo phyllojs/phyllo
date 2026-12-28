@@ -1,25 +1,27 @@
+---
+description: Set up the Phyllo documentation theme with a homepage, sidebar navigation, page layouts, and callouts.
+---
+
 import { Callout } from 'phyllo-theme-docs';
 
-# Using the docs theme \{#docs-theme\}
+# Use the documentation theme \{#docs-theme\}
 
-`phyllo-theme-docs` organizes content into sections. The top bar switches sections, the left sidebar lists the articles in the current section, and the right outline shows the headings in the body. The top bar also provides search, a light and dark mode switch, and a language switcher.
+## What’s included \{#features\}
 
-## What the theme provides \{#features\}
+- A homepage with a hero and a list of features
+- Top-level sections, dropdown menus, and nested sidebar groups
+- A page outline and links to the previous and next articles
+- Local search and Algolia support
+- Light and dark modes
+- A directory structure for translations and a language switcher
 
-- The hero section and feature descriptions on the home page.
-- Top-level sections and dropdowns, plus groups and nesting in the left sidebar.
-- The in-page outline and previous and next links on article pages.
-- Local search and Algolia.
-- A light and dark mode switch.
-- Language directory conventions and language switching.
+## Get started \{#installation\}
 
-## Getting started \{#installation\}
+When you [create a site with the documentation theme](../installation.mdx#new-site), the CLI adds a sample article to the navigation. For an existing site, [install and enable the theme](../installation.mdx#npm-themes), then add your own articles.
 
-New sites can choose the docs theme during initialization. For an existing site, install it as described in [Installing and using themes](../installation.mdx#npm-themes), with `phyllo-theme-docs` as the package name, then enable it in the site configuration.
+## Set up navigation and the homepage \{#home-settings\}
 
-## Setting up navigation and the home page \{#home-settings\}
-
-Navigation and home page content go in the frontmatter of `content/index.mdx`. The example below uses articles from the getting started guide:
+Put your navigation and homepage settings in the frontmatter of `content/index.mdx`. This example adds the article from *Getting started* to the **Guide** section and sets a title and description for the homepage hero.
 
 ```md
 ---
@@ -31,51 +33,47 @@ nav:
           - href: /getting-started
 hero:
   title: My project docs
-  description: Start with installation, then learn how to use the project.
+  description: Learn how to install and use the project.
 ---
 ```
 
-After saving, the home page shows the title, the description, and an action to the first article, and a "Guide" section appears in the top bar. `nav` is set once on the home page, and articles share it. On a multilingual site, shared configuration also stays on the root home page. Navigation and hero content for each language go on its own home page, see [Multilingual docs](./languages.mdx).
+The default homepage button opens the first article in the first sidebar section. In this example, that’s `/getting-started`. Articles share the homepage’s `nav`, so you only need to define it once.
 
-When the home page file has only frontmatter, the theme renders the default home page. If you write a body after the closing `---`, the body replaces the default content.
+[Multilingual sites](./languages.mdx) can have separate navigation and introductions for each language.
+
+If the homepage contains only frontmatter, the theme renders the default homepage. Content after the closing `---` replaces that default.
 
 ## Page layouts \{#layouts\}
 
-The home page uses the `home` layout by default, and articles use the `doc` layout. Pages that keep only the body use `page`, and full control uses `false`. See [Page layouts](./layout.mdx) for how the four layouts differ.
+The homepage uses `home` by default and articles use `doc`. Set `layout: page` to keep the top bar and article body, or `layout: false` to show only the body. See [Page layouts](./layout.mdx) for a comparison.
 
-## Content components \{#content-components\}
+## Components for articles \{#content-components\}
 
-The theme exports `Callout` for adding callout boxes to an article:
+The theme exports `Callout` for highlighting notes in an article.
 
 ```mdx
 import { Callout } from 'phyllo-theme-docs';
 
-<Callout type="warning">
-  Back up the configuration file before upgrading.
-</Callout>
+<Callout type="warning">Back up your configuration file before upgrading.</Callout>
 ```
 
-`type` accepts `note` (the default), `tip`, `info`, `warning`, and `danger`. The value decides the colors and the default title. Add `title` when you need a custom title:
+The `type` prop accepts `note` (the default), `tip`, `info`, `warning`, or `danger`. It sets the color and default title. Pass `title` to supply your own heading.
 
-<Callout>Extra notes or prerequisites.</Callout>
-<Callout type="tip">An approach that saves some effort.</Callout>
-<Callout type="info">
-  Check the output in the `dist/` directory after the build.
-</Callout>
-<Callout type="warning">
-  Back up the configuration file before upgrading.
-</Callout>
+<Callout>Use a note to explain a prerequisite.</Callout>
+<Callout type="tip">Suggest a simpler way to complete a task.</Callout>
+<Callout type="info">Look in `dist/` for the build output.</Callout>
+<Callout type="warning">Back up your configuration file before upgrading.</Callout>
 <Callout type="danger">Do not run this command in production.</Callout>
 
-For the `Hero` and `Features` used on the home page, see [Customizing the home page](./homepage.mdx).
+For the `Hero` and `Features` components, see [Customize the homepage](./homepage.mdx).
 
 ## Next steps \{#next-steps\}
 
-- [Organizing navigation](./navigation.mdx): add articles, split sections, and configure external links.
-- [Customizing the home page](./homepage.mdx): set the hero text, image, and actions.
-- [Changing colors](./styles.mdx): adjust colors with a stylesheet.
-- [Configuring search](./search.mdx): enable local search or connect Algolia.
-- [Multilingual docs](./languages.mdx): organize content by language.
-- [Docs theme configuration](./configuration.mdx): every field and its default behavior.
+- [Set up navigation](./navigation.mdx) to add articles, group them into sections, and link to other sites.
+- [Customize the homepage](./homepage.mdx) with text, images, and buttons.
+- [Change the colors](./styles.mdx) with a stylesheet.
+- [Configure search](./search.mdx) to use local search or Algolia.
+- [Set up multilingual docs](./languages.mdx) to organize content by language.
+- Look up all settings and defaults in the [documentation theme reference](./configuration.mdx).
 
-The docs theme provides a search box, a result list, and language filtering, configured as described above. When you build your own search interface, read [Local search](../search.mdx).
+The documentation theme already provides the search box, results list, and language filter. If you’re building your own search interface, see the [local search API](../search.mdx).

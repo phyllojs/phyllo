@@ -1,150 +1,149 @@
-# Docs theme configuration \{#docs-configuration\}
+---
+description: Look up the frontmatter fields, defaults, and validation rules for navigation, branding, layouts, languages, and search in phyllo-theme-docs.
+---
 
-This page lists every field of `phyllo-theme-docs`. If you are new to the theme, start with [Using the docs theme](./index.mdx).
+# Documentation theme reference \{#docs-configuration\}
 
-Shared configuration goes in the frontmatter of `content/index.mdx`. Multilingual sites keep this file as well, and the language list, top bar logo, external links, and search settings only need to be configured once.
+This page lists all settings for `phyllo-theme-docs`. For a walkthrough, start with [Use the documentation theme](./index.mdx).
 
-| Where to configure                                                                                                              | Fields                                                 |
-| ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| Root file `content/index.mdx`                                                                                                   | `logo`, `links`, `locales`, `search`, and shared `nav` |
-| The current home page, which is the root home page on a single-language site and each language home page on a multilingual site | `nav`, `hero`, `features`                              |
-| Pages that need a different layout                                                                                              | `layout`                                               |
+Put shared settings in the frontmatter of `content/index.mdx`. Keep this file on multilingual sites too, so you can define the languages, top bar logo, external links, and search settings once.
 
-The `nav` on each language home page replaces the shared navigation. The arrays do not merge. `hero` and `features` are read from the current page only and are not inherited from the root home page.
+| Where to set it                        | Fields                               |
+| -------------------------------------- | ------------------------------------ |
+| Root homepage                          | `logo`, `links`, `locales`, `search` |
+| Root homepage and language homepages   | `nav`                                |
+| Any page with a hero or feature list   | `hero`, `features`                   |
+| Any page that needs a different layout | `layout`                             |
 
-## nav \{#nav\}
+A language homepage inherits `nav` from the root homepage. Setting `nav` on a language homepage replaces the entire list for that language.
 
-- Type: array.
-- Default: `[]`, which shows no top navigation.
+The theme reads `hero` and `features` only from the current page. The `home` layout displays both automatically when the page has no body content. In MDX, you can also [place the components yourself](./homepage.mdx#compose-a-home-page).
 
-Each entry needs `label` and one of `href`, `sidebar`, and `items`:
+## `nav` \{#nav\}
 
-| Field     | Type   | Purpose                                                                     |
-| --------- | ------ | --------------------------------------------------------------------------- |
-| `label`   | string | Name in the top bar or a dropdown menu                                      |
-| `href`    | string | A plain page link or an external URL                                        |
-| `sidebar` | array  | The sidebar groups of the current section. Clicking opens the first article |
-| `items`   | array  | Sections or plain links in a dropdown menu                                  |
+An array of navigation entries. The default is `[]`, which hides the navigation links in the top bar.
 
-`items` holds at least one entry, and each entry uses `label` and `href`, or `label` and `sidebar`. Dropdowns support one level only.
+Each entry needs `label` and exactly one of `href`, `sidebar`, or `items`.
+
+| Field     | Type   | Purpose                                                                      |
+| --------- | ------ | ---------------------------------------------------------------------------- |
+| `label`   | String | Name in the top bar or dropdown menu                                         |
+| `href`    | String | Direct link to a page or an external site                                    |
+| `sidebar` | Array  | Sidebar groups for a section. Selecting the section opens its first article. |
+| `items`   | Array  | Sections or direct links in a dropdown menu                                  |
+
+`items` must contain at least one entry. Each entry takes a `label` and either `href` or `sidebar`. Dropdown menus support one level.
 
 ### Sidebar groups \{#sidebar-groups\}
 
-A `sidebar` holds at least one group:
+`sidebar` must contain at least one group.
 
-| Field   | Type   | Purpose                                                           |
-| ------- | ------ | ----------------------------------------------------------------- |
-| `label` | string | Sidebar section title, required                                   |
-| `items` | array  | Article links or nested groups, required, with at least one entry |
+| Field   | Type   | Purpose                                                 |
+| ------- | ------ | ------------------------------------------------------- |
+| `label` | String | Required group heading                                  |
+| `items` | Array  | Required list of one or more article links or subgroups |
 
-Groups can nest further through `items`, with no depth limit. A group cannot set `href`. The sidebar expands all groups by default, and article links can be mixed with nested groups.
+Nest groups to any depth using `items`. A group can mix article links and subgroups but can’t have its own `href`. The sidebar expands all groups by default.
 
-The entry of a top-level section is the first article in the sidebar. Previous and next links follow the article order from top to bottom in the sidebar and skip group titles. Breadcrumbs show the groups the current article belongs to, level by level.
+A top-level section opens the first article in its sidebar. Previous and next links follow the articles from top to bottom, skipping group headings. Breadcrumbs show the hierarchy of groups that contain the current article.
 
 ### Article links \{#sidebar-items\}
 
-| Field   | Type   | Purpose                                                        |
-| ------- | ------ | -------------------------------------------------------------- |
-| `href`  | string | In-site page address, required, for example `/getting-started` |
-| `label` | string | Name in the sidebar, optional, defaults to the page title      |
+| Field   | Type   | Purpose                                                       |
+| ------- | ------ | ------------------------------------------------------------- |
+| `href`  | String | Required page URL within the site, such as `/getting-started` |
+| `label` | String | Optional sidebar label. Defaults to the page title.           |
 
-An article link cannot set `items`. The page `href` points to must exist, and navigation can reference articles from a different directory. In one navigation, an article can belong to only one sidebar section.
+Article links can’t have `items`. Each `href` must point to an existing page. You can link to articles in any directory. Within a single `nav` list, an article can appear in only one sidebar and only once.
 
-A plain `nav.href` does not assign a sidebar to the page. A page that joins no section can still be visited and searched and keeps the right outline, but has no left sidebar and no previous and next links.
+A direct `nav.href` link doesn’t assign a sidebar to the page. Articles outside a section have no left sidebar or previous and next links. Readers can still open and search for them.
 
-## logo \{#logo\}
+## `logo` \{#logo\}
 
-- Type: string.
-- Default behavior: the top bar shows only the site name.
+A string containing the image URL. By default, the top bar shows only the site name.
 
-Set the image address on the root home page:
+Set the logo on the root homepage.
 
 ```yaml
 logo: /logo.svg
 ```
 
-The image appears to the left of the site name in the top bar and is shared by all languages. It is configured separately from `hero.image` on the home page, and the favicon is still set through `head.link` in the site configuration.
+The image appears to the left of the site name in every language. Set the homepage’s `hero.image` separately. Use `head.link` in the site configuration for the favicon.
 
-## links \{#links\}
+## `links` \{#links\}
 
-- Type: array.
-- Default: `[]`, which shows no external entries.
+An array of external links. The default is `[]`, which hides the external links.
 
-Configure on the root home page. Each entry appears as an icon in the top bar and is shared by all languages:
+Define the entries on the root homepage. Each appears as an icon in the top bar in every language.
 
-| Field  | Type   | Purpose                                                      |
-| ------ | ------ | ------------------------------------------------------------ |
-| `icon` | string | Built-in icon name, required                                 |
-| `href` | string | Link address, required, supports protocols such as `mailto:` |
+| Field  | Type   | Purpose                                                            |
+| ------ | ------ | ------------------------------------------------------------------ |
+| `icon` | String | Required name of a built-in icon                                   |
+| `href` | String | Required destination URL. Schemes such as `mailto:` are supported. |
 
-Supported icons:
+| Category                  | Supported icons                               |
+| ------------------------- | --------------------------------------------- |
+| Code hosting and packages | `github`, `gitlab`, `gitee`, `npm`            |
+| Community and contact     | `discord`, `slack`, `telegram`, `qq`, `email` |
+| Media and feeds           | `x`, `bluesky`, `youtube`, `bilibili`, `rss`  |
 
-- Code hosting and packages: `github`, `gitlab`, `gitee`, `npm`
-- Community and contact: `discord`, `slack`, `telegram`, `qq`, `email`
-- Media and subscriptions: `x`, `bluesky`, `youtube`, `bilibili`, `rss`
+The theme derives an accessible name from the icon. These entries don’t accept `label`.
 
-The theme provides the accessible name from the icon and does not accept `label`.
+## `hero` \{#hero\}
 
-## hero \{#hero\}
+An object that controls the homepage introduction. By default, the hero shows the site title, description, and a link to the first article.
 
-- Type: object.
-- Default behavior: shows the site name, the description, and an action to the first article.
+| Field         | Type   | Default                                                            |
+| ------------- | ------ | ------------------------------------------------------------------ |
+| `title`       | String | Site `title`                                                       |
+| `description` | String | Site `description`                                                 |
+| `image`       | Object | No image on the right                                              |
+| `actions`     | Array  | A button that opens the first article in the first sidebar section |
 
-| Field         | Type   | Default behavior                                                      |
-| ------------- | ------ | --------------------------------------------------------------------- |
-| `title`       | string | Uses the site `title`                                                 |
-| `description` | string | Uses the site `description`                                           |
-| `image`       | object | Shows no image on the right                                           |
-| `actions`     | array  | Generates an action to the first article in the first sidebar section |
+All fields are optional. The theme centers the hero when there’s no image or [custom content on the right](./homepage.mdx#compose-a-home-page). If the site has no title, the heading defaults to **Documentation** in the interface language. If no sidebar contains an article, the theme omits the default button.
 
-All fields above can be omitted. Without an `image`, the hero section is centered. When no site name is configured, the title falls back to the word for "docs" in the interface language. When there are no sidebar articles, no default action is generated.
+The hero’s `title` and `description` affect only the introduction. They leave the browser tab title and HTML description unchanged.
 
-`title` and `description` only apply to the home page hero section and do not change the browser title or the HTML description tag.
+### `image` \{#hero-image\}
 
-### image \{#hero-image\}
+| Field | Type   | Purpose                   |
+| ----- | ------ | ------------------------- |
+| `src` | String | Required image URL        |
+| `alt` | String | Required alternative text |
 
-| Field | Type   | Purpose                                  |
-| ----- | ------ | ---------------------------------------- |
-| `src` | string | Image address, required                  |
-| `alt` | string | Alternative text for the image, required |
+The image appears to the right of the text on desktop and above the title on narrow screens.
 
-On desktop the image sits to the right of the text, and on narrow screens it moves above the title.
-
-### actions \{#hero-actions\}
+### `actions` \{#hero-actions\}
 
 | Field   | Type   | Purpose                  |
 | ------- | ------ | ------------------------ |
-| `label` | string | Action text, required    |
-| `href`  | string | Target address, required |
+| `label` | String | Required button text     |
+| `href`  | String | Required destination URL |
 
-The first entry uses the primary button style, and the rest use the secondary style. Set `actions: []` to hide all actions.
+The first action uses the primary button style. The others use the secondary style. Set `actions: []` to hide all buttons.
 
-## features \{#features\}
+## `features` \{#features\}
 
-- Type: array.
-- Default: `[]`, which shows no feature descriptions.
+An array of features. The default is `[]`, which hides the feature list.
 
-Each entry sets `title` and `description`. Both are strings and required, and the order follows the array.
+Each entry requires two strings, `title` and `description`. Features appear in array order.
 
-## layout \{#layout\}
+## `layout` \{#layout\}
 
-`layout` only affects the current page. The home page uses `home` by default, and other pages use `doc`.
+`layout` applies only to the current page. Homepages default to `home` and other pages default to `doc`.
 
-| Value   | Page behavior                                                                                              |
-| ------- | ---------------------------------------------------------------------------------------------------------- |
-| `doc`   | Shows the body and the outline. The navigation section decides the sidebar and the previous and next links |
-| `home`  | Shows the hero section and feature descriptions. A body replaces the default content                       |
-| `page`  | Keeps the top bar and body styles, hides both sidebars and the previous and next links                     |
-| `false` | Renders the body directly, with no theme layout                                                            |
+| Value   | What appears on the page                                                                                |
+| ------- | ------------------------------------------------------------------------------------------------------- |
+| `doc`   | The article and its outline. The navigation section determines the sidebar and previous and next links. |
+| `home`  | The hero and features, unless the page has its own body content.                                        |
+| `page`  | The top bar and styled article body, without sidebars, breadcrumbs, or previous and next links.         |
+| `false` | The content directly inside `<body>`, without the theme layout.                                         |
 
-## locales \{#locales\}
+## `locales` \{#locales\}
 
-- Type: object.
-- Default behavior: no language scopes are defined and no language menu is shown.
+An object that maps URL prefixes to languages. By default, the theme defines no language prefixes and hides the language menu.
 
-The theme tells single-language mode from multilingual mode by whether the root `content/index.mdx` declares `locales`, regardless of the number of language entries. Without it, the root file acts as the home page. With it, the root file only provides shared configuration and renders no page content. `layout`, `hero`, `features`, and the body have no effect on the root page.
-
-Declare language scopes in the root file:
+Declare the prefixes in the frontmatter of `content/index.mdx`.
 
 ```yaml
 locales:
@@ -156,38 +155,41 @@ locales:
     label: English
 ```
 
-Keys use a URL prefix that ends with a slash. `/zh/` covers `/zh` and its child pages, and does not match `/zhongwen`. Non-ASCII characters in a prefix need URL encoding.
+Each key is a URL prefix ending in a slash. For example, `/zh/` matches `/zh` and its descendants but excludes `/zhongwen`. Percent-encode any non-ASCII characters in the prefix.
 
-| Field   | Type   | Purpose                                                    |
-| ------- | ------ | ---------------------------------------------------------- |
-| `lang`  | string | HTML language tag, required, for example `zh-CN`           |
-| `label` | string | Language name in the menu, required, for example "Chinese" |
+| Field   | Type   | Purpose                                              |
+| ------- | ------ | ---------------------------------------------------- |
+| `lang`  | String | Required HTML language tag, such as `zh-CN`          |
+| `label` | String | Required name in the language menu, such as **中文** |
 
-Multilingual content lives in separate directories, and no scope uses the root path `/`. Language tags must be valid and unique.
+Use separate directories for each language. Prefixes can’t be nested or use the root path `/`. Language tags must be valid and unique.
 
-`locales` sets language attributes and the switch menu. It does not create pages and does not require a home page in a language directory. When you need a language home page, write `index.md` or `index.mdx` in that directory.
+`locales` controls the language attribute and menu. It doesn’t create pages. Language homepages are optional.
 
-The menu sorts automatically by display name, using a fixed English sort order, and by language tag when names are the same. The configuration order, the browser language, and the current page do not change the order. The theme decides the selected item from the current page URL and does not use the first menu item as the default language.
+Once you declare `/en/`, only `content/en/index.md` or `content/en/index.mdx` can provide `/en`. Using `content/en.md` or `content/en.mdx` causes a build error even if there’s no English homepage.
 
-The theme has built-in Chinese and English interfaces, and other languages use English interface text for now. Articles and menu names still show as configured, and the HTML uses the matching language tag. Shared pages that match no language scope use the site's language default, and the menu selects no language.
+The menu appears in the top bar when you declare at least two languages. It sorts by display name using English collation, then by language tag for identical names. The order stays the same regardless of configuration order, browser language, or current page. The current URL determines the selected language. The first menu entry doesn’t set a default language.
 
-Language settings do not create redirects. Without a redirect, visiting the root path shows a blank page. To open a language home page, set `redirects` in the site configuration. For a full example, see [Multilingual docs](./languages.mdx).
+The theme provides Chinese and English interface text. For other languages, it uses English interface text and keeps your article content, menu labels, and HTML language tags.
 
-## search \{#search\}
+Shared pages outside all prefixes use the site’s default language and have no selected language in the menu.
 
-- Type: `false` or a search configuration object.
-- Default behavior: uses local search when the site turns on the local index, and hides the search entry otherwise.
+By default, `/` still shows the root homepage. To send readers directly to a language homepage, configure `redirects` in `phyllo.config.ts`. See [Choose what readers see at the root URL](./languages.mdx#language-and-redirect).
 
-Search settings go only on the root home page and are shared by all languages:
+## `search` \{#search\}
+
+Set `search` to `false` or a search configuration object. By default, the theme uses local search if the site generates a local index and hides the search button otherwise.
+
+Set this option only on the root homepage. It applies to all languages.
 
 ```yaml
 search:
   provider: local
 ```
 
-`provider` accepts `local` and `algolia`. With `local`, you need `search: true` in `phyllo.config.ts`, or the build fails. Setting `search: false` in the theme hides the entry without changing the core index switch.
+`provider` accepts `local` or `algolia`. Selecting `local` requires `search: true` in `phyllo.config.ts` or the build fails. Setting `search: false` on the homepage hides the button without affecting index generation.
 
-When `provider` is `algolia`, fill in these parameters:
+For `algolia`, supply the following options.
 
 ```yaml
 search:
@@ -198,18 +200,20 @@ search:
     indexName: your_docs
 ```
 
-| Field       | Type   | Purpose                          |
-| ----------- | ------ | -------------------------------- |
-| `appId`     | string | Algolia application ID, required |
-| `apiKey`    | string | Public search key, required      |
-| `indexName` | string | Index name, required             |
+| Field       | Type   | Purpose                             |
+| ----------- | ------ | ----------------------------------- |
+| `appId`     | String | Required Algolia application ID     |
+| `apiKey`    | String | Required public search-only API key |
+| `indexName` | String | Required index name                 |
 
-The site needs the `algoliasearch` package installed. All languages share these parameters, and the theme filters results by the current page language, with no need to set them again on each language home page. The remote index needs to store a `lang` field and allow filtering by that field.
+Install `algoliasearch` in the site project. All languages share these options, so you don’t need to repeat them on language homepages.
 
-Algolia does not need the core local index. For configuration, crawler records, and troubleshooting, see [Configuring search](./search.mdx).
+The theme filters results by the current page’s language. The remote index must store `lang` and allow filtering by that field.
 
-## Shared site settings \{#site-settings\}
+Algolia works without a local index. See [Configure search](./search.mdx) for setup, crawler records, and troubleshooting.
 
-The site name, description, and HTML language default go in `phyllo.config.ts`. Redirects, the local index, and head tags are configured here too, see [Site configuration reference](../../reference/configuration.mdx).
+## Site settings \{#site-settings\}
 
-The theme outputs the matching `html lang` for pages inside a language scope. All other pages use `lang` from the site configuration as the default.
+Set the site title, description, and default HTML language in `phyllo.config.ts`. This file also controls redirects, local indexing, and head tags. See the [site configuration reference](../../reference/configuration.mdx).
+
+The theme sets `<html lang>` according to the page’s language prefix. For all other pages, it uses the site’s `lang` as the default.

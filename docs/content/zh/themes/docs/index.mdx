@@ -2,24 +2,22 @@ import { Callout } from 'phyllo-theme-docs';
 
 # 使用文档主题 \{#docs-theme\}
 
-`phyllo-theme-docs` 按章节组织内容。顶栏用于切换章节，左侧栏列出当前章节的文章，右侧大纲显示正文标题。顶栏还提供搜索、明暗模式和语言切换。
-
 ## 主题提供什么 \{#features\}
 
-- 首页的介绍区和功能说明。
-- 顶部章节与下拉菜单，左侧栏的分组和嵌套。
-- 文章页的页内大纲和上下篇链接。
-- 本地搜索和 Algolia。
-- 明暗模式切换。
-- 多语言目录约定和语言切换。
+- 首页介绍区和功能说明
+- 顶栏章节、下拉菜单和支持嵌套分组的侧栏
+- 文章页的页内大纲和上下篇链接
+- 本地搜索和 Algolia
+- 明暗模式切换
+- 多语言目录约定和语言切换
 
 ## 开始使用 \{#installation\}
 
-新项目可以在初始化时选择文档主题。已有站点按 [安装与使用](../installation.mdx#npm-themes) 安装，包名填写 `phyllo-theme-docs`，然后在站点配置中启用。
+[使用文档主题创建站点](../installation.mdx#new-site) 时，初始化工具会把示例文章加入导航。已有站点可以 [安装并启用文档主题](../installation.mdx#npm-themes)，再将自己的文章加入导航。
 
 ## 设置导航和首页 \{#home-settings\}
 
-导航和首页内容写在 `content/index.mdx` 的 frontmatter 中。下面的示例使用快速上手中已有的文章：
+请将导航和首页设置写入 `content/index.mdx` 的 frontmatter。下面的示例将《快速上手》中的文章加入「指南」章节，并设置首页介绍区的标题和说明。
 
 ```md
 ---
@@ -35,17 +33,19 @@ hero:
 ---
 ```
 
-保存后，首页会显示标题、说明和第一篇文章的入口，顶栏出现「指南」章节。`nav` 只在首页填写一次，文章共用这份配置。多语言站点的公共配置也保留在根首页。各语言的导航和介绍另写在对应首页，见 [多语言文档](./languages.mdx)。
+首页的默认按钮指向第一个侧栏章节的第一篇文章。上例中，这个地址是 `/getting-started`。所有文章共用首页的 `nav`，无需逐篇配置。
 
-首页文件只有 frontmatter 时，主题渲染默认首页。在结束的 `---` 之后编写正文，则以正文替换默认内容。
+多语言站点可以为各语言设置不同的导航和介绍，详见 [多语言文档](./languages.mdx)。
+
+如果首页文件只有 frontmatter，主题会显示默认首页。在结尾的 `---` 后写入正文，即可替换默认内容。
 
 ## 页面布局 \{#layouts\}
 
-首页默认使用 `home` 布局，文章默认使用 `doc` 布局。只保留正文的页面使用 `page`，需要完全自定义时使用 `false`。四种布局的区别见 [页面布局](./layout.mdx)。
+首页默认使用 `home` 布局，文章默认使用 `doc` 布局。`layout: page` 保留顶栏和正文，`layout: false` 只显示正文。四种布局的区别见 [页面布局](./layout.mdx)。
 
 ## 内容组件 \{#content-components\}
 
-主题导出 `Callout`，用于在文章里插入提示框：
+文档主题导出 `Callout` 组件，你可以在文章中使用它插入提示框。
 
 ```mdx
 import { Callout } from 'phyllo-theme-docs';
@@ -53,10 +53,10 @@ import { Callout } from 'phyllo-theme-docs';
 <Callout type="warning">升级前先备份配置文件。</Callout>
 ```
 
-`type` 支持 `note`（默认）、`tip`、`info`、`warning` 和 `danger`。取值决定配色和默认标题，需要自定义标题时再加 `title`：
+`type` 支持 `note`（默认）、`tip`、`info`、`warning` 和 `danger`。提示类型决定配色和默认标题。要自定义标题，请设置 `title`。
 
 <Callout>补充说明或前提条件。</Callout>
-<Callout type="tip">更省事的一种做法。</Callout>
+<Callout type="tip">介绍更简便的操作方法。</Callout>
 <Callout type="info">构建后在 `dist/` 目录查看产物。</Callout>
 <Callout type="warning">升级前先备份配置文件。</Callout>
 <Callout type="danger">不要在生产环境执行这条命令。</Callout>
@@ -65,11 +65,11 @@ import { Callout } from 'phyllo-theme-docs';
 
 ## 继续设置 \{#next-steps\}
 
-- [组织导航](./navigation.mdx)：添加文章、划分章节和配置外部链接。
-- [自定义首页](./homepage.mdx)：设置介绍文字、图片和入口。
-- [修改配色](./styles.mdx)：通过样式表调整颜色。
-- [配置搜索](./search.mdx)：启用本地搜索或接入 Algolia。
-- [多语言文档](./languages.mdx)：按语言整理内容。
-- [文档主题配置](./configuration.mdx)：全部字段与默认行为。
+- 通过 [组织导航](./navigation.mdx) 了解如何添加文章、划分章节和配置外部链接。
+- 在 [自定义首页](./homepage.mdx) 中了解如何设置介绍文字、图片和按钮。
+- 按照 [修改配色](./styles.mdx) 中的示例，用样式表调整颜色。
+- 参考 [配置搜索](./search.mdx)，启用本地搜索或接入 Algolia。
+- 参考 [多语言文档](./languages.mdx)，按语言整理内容。
+- 查阅 [文档主题配置](./configuration.mdx)，了解所有字段和默认行为。
 
-文档主题提供搜索框、结果列表和语言过滤，使用时按上述说明配置。开发自己的搜索界面时，再阅读 [本地搜索接口](../search.mdx)。
+文档主题已提供搜索框、结果列表和语言过滤功能。如果要自行开发搜索界面，请阅读 [为主题添加本地搜索](../search.mdx)。
