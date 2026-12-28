@@ -1,19 +1,24 @@
-# Organizing navigation \{#navigation\}
+---
+description: Organize articles into sections and sidebar groups, add dropdown menus, and link to external sites from the top bar.
+---
 
-Navigation for the docs theme goes in the frontmatter of the home page file, under the `nav` field. Each top-level section has its own sidebar, and clicking a section opens the first article in that sidebar.
+# Set up navigation \{#navigation\}
 
-## Where navigation comes from \{#source\}
+Define `nav` in the frontmatter of your homepage. Each section in the top bar has its own sidebar. Clicking a section opens the first article in that sidebar.
 
-Articles do not need navigation fields of their own. When a site splits languages by directory, each language has its own navigation on its home page. A page uses the navigation of its language, and falls back to the root home page navigation when that language has none, see [Multilingual docs](./languages.mdx).
+## Where to configure navigation \{#source\}
 
-Navigation has two kinds of entries:
+Individual articles don’t need navigation settings. If you organize translations by directory, each language can have its own homepage navigation. Pages use the navigation for their language when available and fall back to the root homepage’s navigation. See [Multilingual docs](./languages.mdx).
 
-- Top-level sections, which use `label` and `sidebar` and open the first article in the sidebar when clicked.
-- Plain links, which use `label` and `href` and go straight to the given address.
+Give every `nav` entry a `label` and choose one of the following fields.
 
-## Adding an article \{#add-a-page\}
+- `sidebar` groups articles into a section and opens the first article when selected.
+- `href` links directly to a URL.
+- `items` collects sections and links in a [dropdown menu](#dropdowns).
 
-After creating the article `content/installation.mdx`, add its address to a sidebar group:
+## Add an article \{#add-a-page\}
+
+After creating `content/installation.mdx`, add its URL to a sidebar group.
 
 ```md
 ---
@@ -27,28 +32,28 @@ nav:
 ---
 ```
 
-After saving, the sidebar lists articles in the order of `items`, and the previous and next links follow the same order.
+The sidebar follows the order of `items`. The **Previous** and **Next** links follow the same order.
 
-## Changing the display name \{#labels\}
+## Change a link label \{#labels\}
 
-The sidebar uses the article title by default. Add a `label` to an entry when you need a shorter name:
+By default, the sidebar uses the [page title](../../guide/frontmatter.mdx#title). For a long title, use `label` to give the link a shorter name.
 
 ```yaml
 - href: /installation
   label: Installation
 ```
 
-The article title comes from `title` in the frontmatter. When it is not set, the theme uses the first level 1 heading in the body. For the field reference, see [Page metadata](../../guide/frontmatter.mdx).
+Changing `label` leaves the page title and article heading intact.
 
 ## Sidebar groups \{#groups\}
 
-A section can hold several groups, and a group uses `label` and `items`:
+A section can have several groups, each with a `label` and a list of `items`.
 
 ```yaml
 nav:
   - label: Guide
     sidebar:
-      - label: Start
+      - label: Introduction
         items:
           - href: /getting-started
       - label: Setup
@@ -58,13 +63,13 @@ nav:
 
 ## Nested groups \{#nested-groups\}
 
-Groups can be nested, which suits sections with a lot of content:
+For longer sections, you can nest one group inside another.
 
 ```yaml
 nav:
   - label: Guide
     sidebar:
-      - label: Using the guide
+      - label: User guide
         items:
           - label: Getting started
             items:
@@ -74,13 +79,13 @@ nav:
               - href: /installation
 ```
 
-Groups use `label` and `items`, and articles use `href` with an optional `label`. An entry cannot set `href` and `items` at the same time. The sidebar expands all groups by default, and indentation shows the nesting level.
+Use `label` and `items` for groups. Use `href` and an optional `label` for articles. An entry can’t have both `href` and `items`. The sidebar expands all groups by default and uses indentation to show nesting.
 
-The breadcrumbs above the article follow the group hierarchy, for example "Overview / Using the guide / Installation". Groups only affect how navigation is displayed and do not change page addresses.
+The breadcrumbs above the article reflect the group hierarchy, for example **Overview / User guide / Installation**. Grouping articles changes only the navigation. Page URLs stay the same.
 
 ## Top-level sections \{#sections\}
 
-Use several entries under `nav` when you need more than one top-level section:
+To add more sections to the top bar, add more entries to `nav`.
 
 ```yaml
 nav:
@@ -96,22 +101,22 @@ nav:
           - href: /configuration
 ```
 
-Clicking "Reference" opens the first article in that section and switches the sidebar. This list decides which section an article belongs to, independent of its folder. An article can belong to only one section.
+Clicking **Reference** opens its first article and switches the sidebar. The sidebar configuration determines which section an article belongs to, regardless of where the file lives.
 
-## Plain page links \{#page-links\}
+## Direct links to pages \{#page-links\}
 
-Pages such as a FAQ or a project introduction can go directly in the top bar:
+You can link directly to a page such as an FAQ or a project overview from the top bar.
 
 ```yaml
 - label: FAQ
   href: /about/faq
 ```
 
-These pages have no sidebar and no previous or next links, but they keep the top bar, the body, and the right outline. If a link points to an article that already belongs to a sidebar, that sidebar still shows.
+A direct link leaves the article in its original section. With the default `doc` layout, an article in a section still shows that section’s sidebar. For an article outside any section, the breadcrumbs use the link’s `label` as the page name.
 
-## Top-level dropdowns \{#dropdowns\}
+## Dropdown menus \{#dropdowns\}
 
-When there are many top-level sections, use `items` to collect them into a dropdown menu:
+When the top bar gets crowded, group sections and links under `items`.
 
 ```yaml
 nav:
@@ -126,11 +131,11 @@ nav:
         href: /about/faq
 ```
 
-Dropdowns support one level only, and a top-level entry chooses one of `href`, `sidebar`, and `items`. Dropdown items use `href` or `sidebar`.
+Dropdown menus support one level. Each top-level entry takes exactly one of `href`, `sidebar`, or `items`. Entries inside a dropdown take either `href` or `sidebar`.
 
 ## External links \{#links\}
 
-Repository and community links go in `links` on the root home page `content/index.mdx` and are shared by all languages:
+To add links to a repository or community site, set `links` in the frontmatter of the root homepage (`content/index.mdx`). These links appear in every language.
 
 ```yaml
 links:
@@ -138,23 +143,25 @@ links:
     href: https://github.com/your-name/your-project
 ```
 
-The links appear in the top bar as icons, with `icon` naming the icon and `href` giving the address. No `label` is needed. Available icons:
+The top bar displays these links as icons. Set `icon` to the icon name and `href` to the destination. You don’t need a `label`.
 
-- Code hosting and packages: `github`, `gitlab`, `gitee`, `npm`
-- Community and contact: `discord`, `slack`, `telegram`, `qq`, `email`
-- Media and subscriptions: `x`, `bluesky`, `youtube`, `bilibili`, `rss`
+| Category                  | Supported icons                               |
+| ------------------------- | --------------------------------------------- |
+| Code hosting and packages | `github`, `gitlab`, `gitee`, `npm`            |
+| Community and contact     | `discord`, `slack`, `telegram`, `qq`, `email` |
+| Media and feeds           | `x`, `bluesky`, `youtube`, `bilibili`, `rss`  |
 
-## Navigation validation \{#validation\}
+## Navigation checks \{#validation\}
 
-An `href` in the sidebar must be an in-site page address, with no trailing slash except for `/`. The page it points to must exist. Navigation organizes articles by link and does not limit the directory or language an article lives in.
+Each sidebar article’s `href` must point to an existing page on the site. Omit the trailing slash except for `/`. You can link to articles in any directory or language.
 
-These cases fail the build:
+The build fails if any of the following are true.
 
-- A section, group, or dropdown is empty.
-- A page address in the sidebar does not exist.
-- The same article appears in two sections.
+- A section, group, or dropdown menu is empty.
+- A sidebar link points to a page that doesn’t exist.
+- An article appears in the sidebar more than once within a single `nav` list, even across sections.
 - A group is missing `label` or `items`.
 
-Articles that do not join any section can still be visited and searched, they just have no sidebar and no previous and next links.
+Readers can still open and search for articles outside the sidebar. Articles without a section have no previous or next links.
 
-Once navigation is set up, continue with [Customizing the home page](./homepage.mdx).
+Next, [customize the homepage](./homepage.mdx).
