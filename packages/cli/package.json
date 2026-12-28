@@ -3,25 +3,25 @@
   "version": "0.2.0",
   "description": "The command-line interface for Phyllo.",
   "keywords": [
-    "phyllo",
+    "bun",
     "cli",
     "command",
-    "bun",
+    "phyllo",
     "static-site-generator"
   ],
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/phyllojs/phyllo.git",
     "directory": "packages/cli"
   },
-  "license": "MIT",
-  "type": "module",
   "bin": {
     "phyllo": "./src/index.ts"
   },
   "files": [
     "src"
   ],
+  "type": "module",
   "dependencies": {
     "create-phyllo": "workspace:*",
     "rebake": "^0.1.0"
@@ -30,12 +30,12 @@
     "@phyllo/core": "workspace:*"
   },
   "devEngines": {
-    "runtime": {
+    "packageManager": {
       "name": "bun",
       "version": ">=1.5.0",
       "onFail": "warn"
     },
-    "packageManager": {
+    "runtime": {
       "name": "bun",
       "version": ">=1.5.0",
       "onFail": "warn"

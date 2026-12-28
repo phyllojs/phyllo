@@ -1,11 +1,9 @@
 #!/usr/bin/env bun
 
 import { argv } from 'bun';
-
 import { execute, Program } from 'rebake';
 
 import { description, version } from '../package.json';
-
 import { InitCommand } from './commands/init';
 
 export { InitCommand } from './commands/init';

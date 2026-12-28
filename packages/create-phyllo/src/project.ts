@@ -5,7 +5,6 @@ import { input, select } from 'rebake/prompts';
 import validate from 'validate-npm-package-name';
 
 import { devEngines } from '../package.json';
-
 import {
   copyTemplate,
   isValidPackageName,

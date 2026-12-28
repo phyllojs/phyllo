@@ -1,0 +1,14 @@
+[fmt]
+singleQuote = true
+quoteProps = "consistent"
+arrowParens = "avoid"
+sortImports = true
+sortPackageJson = true
+ignorePatterns = ["AGENTS.md", "*.mdx"]
+
+[lint]
+maxWarnings = 0
+
+[lint.rules]
+curly = "error"
+no-void = "error"

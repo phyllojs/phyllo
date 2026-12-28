@@ -7,11 +7,7 @@ import { write } from 'bun';
 
 import { createBuild, type SiteBuild } from '../packages/core/src/build';
 
-function expectIncludes(
-  name: string,
-  text: string,
-  values: readonly string[],
-) {
+function expectIncludes(name: string, text: string, values: readonly string[]) {
   for (const value of values) {
     ok(text.includes(value), `${name}缺少：${value}`);
   }

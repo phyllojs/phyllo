@@ -3,24 +3,24 @@
   "version": "0.2.0",
   "description": "A documentation theme for Phyllo.",
   "keywords": [
-    "phyllo",
-    "phyllo-theme",
-    "theme",
     "docs",
     "documentation",
-    "react"
+    "phyllo",
+    "phyllo-theme",
+    "react",
+    "theme"
   ],
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/phyllojs/phyllo.git",
     "directory": "themes/docs"
   },
-  "license": "MIT",
-  "type": "module",
-  "exports": "./src/index.tsx",
   "files": [
     "src"
   ],
+  "type": "module",
+  "exports": "./src/index.tsx",
   "scripts": {
     "typecheck": "tsc --noEmit"
   },
@@ -38,12 +38,12 @@
     }
   },
   "devEngines": {
-    "runtime": {
+    "packageManager": {
       "name": "bun",
       "version": ">=1.5.0",
       "onFail": "warn"
     },
-    "packageManager": {
+    "runtime": {
       "name": "bun",
       "version": ">=1.5.0",
       "onFail": "warn"

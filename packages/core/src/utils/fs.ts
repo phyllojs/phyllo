@@ -1,6 +1,7 @@
-import { file, write } from 'bun';
 import { realpath } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
+
+import { file, write } from 'bun';
 
 /**
  * 内容不变时不写入，避免触发文件监听和热更新。

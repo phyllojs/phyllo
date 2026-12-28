@@ -4,25 +4,25 @@
   "description": "The Bun build engine for Phyllo.",
   "keywords": [
     "bun",
-    "static-site-generator",
-    "ssg",
+    "content",
+    "frontmatter",
     "markdown",
     "mdx",
-    "frontmatter",
-    "content",
-    "react"
+    "react",
+    "ssg",
+    "static-site-generator"
   ],
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/phyllojs/phyllo.git",
     "directory": "packages/core"
   },
-  "license": "MIT",
-  "type": "module",
-  "exports": "./src/index.ts",
   "files": [
     "src"
   ],
+  "type": "module",
+  "exports": "./src/index.ts",
   "dependencies": {
     "@mdx-js/mdx": "^3.1.1",
     "@shikijs/rehype": "^4.4.3",
@@ -43,12 +43,12 @@
     "react-dom": "^19.3.0"
   },
   "devEngines": {
-    "runtime": {
+    "packageManager": {
       "name": "bun",
       "version": ">=1.5.0",
       "onFail": "warn"
     },
-    "packageManager": {
+    "runtime": {
       "name": "bun",
       "version": ">=1.5.0",
       "onFail": "warn"

@@ -3,31 +3,31 @@
   "version": "0.2.0",
   "description": "A Bun-only framework for building documentation sites and blogs with Markdown and MDX.",
   "keywords": [
-    "phyllo",
     "bun",
-    "static-site-generator",
-    "ssg",
+    "documentation",
+    "framework",
     "markdown",
     "mdx",
+    "phyllo",
     "react",
-    "documentation",
-    "framework"
+    "ssg",
+    "static-site-generator"
   ],
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/phyllojs/phyllo.git",
     "directory": "packages/phyllo"
   },
-  "license": "MIT",
+  "files": [
+    "src"
+  ],
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
     "./client": "./src/client.d.ts",
     "./render": "./src/render/index.ts"
   },
-  "files": [
-    "src"
-  ],
   "dependencies": {
     "@types/mdx": "^2.0.14",
     "minisearch": "^7.2.0"
@@ -37,12 +37,12 @@
     "react-dom": "^19.3.0"
   },
   "devEngines": {
-    "runtime": {
+    "packageManager": {
       "name": "bun",
       "version": ">=1.5.0",
       "onFail": "warn"
     },
-    "packageManager": {
+    "runtime": {
       "name": "bun",
       "version": ">=1.5.0",
       "onFail": "warn"

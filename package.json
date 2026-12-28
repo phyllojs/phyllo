@@ -5,23 +5,19 @@
   "bugs": {
     "url": "https://github.com/phyllojs/phyllo/issues"
   },
+  "license": "MIT",
+  "author": "Yuki <admin@yuki.sh>",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/phyllojs/phyllo.git"
   },
-  "license": "MIT",
-  "author": "Yuki <admin@yuki.sh>",
-  "type": "module",
   "workspaces": [
     "docs",
     "packages/*",
     "themes/*"
   ],
+  "type": "module",
   "scripts": {
-    "format": "eslint --fix --fix-type layout && prettier \"**/*.{css,json,md,ts,tsx,yaml,yml}\" \"!AGENTS.md\" --write --experimental-cli",
-    "format:check": "prettier \"**/*.{css,json,md,ts,tsx,yaml,yml}\" \"!AGENTS.md\" --check --experimental-cli",
-    "lint": "eslint --cache",
-    "lint:fix": "eslint --fix --cache",
     "prepare": "husky",
     "test": "bun test packages themes",
     "typecheck": "tsc --noEmit && bun run --workspaces --if-present typecheck"
@@ -30,26 +26,21 @@
     "@commitlint/cli": "^21.2.3",
     "@commitlint/config-conventional": "^21.2.3",
     "@commitlint/types": "^21.2.0",
-    "@eslint/js": "^10.0.1",
     "@types/bun": "^1.5.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
-    "eslint": "^10.12.0",
-    "husky": "^9.1.7",
-    "prettier": "^3.9.10",
-    "prettier-plugin-sort": "^1.1.2",
-    "typescript-eslint": "^8.71.2"
+    "husky": "^9.1.7"
   },
   "peerDependencies": {
     "typescript": "^6.0.3"
   },
   "devEngines": {
-    "runtime": {
+    "packageManager": {
       "name": "bun",
       "version": ">=1.5.0",
       "onFail": "warn"
     },
-    "packageManager": {
+    "runtime": {
       "name": "bun",
       "version": ">=1.5.0",
       "onFail": "warn"

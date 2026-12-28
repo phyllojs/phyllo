@@ -1,7 +1,7 @@
-import { file, Glob, write } from 'bun';
 import { readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
+import { file, Glob, write } from 'bun';
 import validate from 'validate-npm-package-name';
 
 /** 模板目录。 */

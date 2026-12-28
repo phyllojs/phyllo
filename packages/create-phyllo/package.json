@@ -3,23 +3,21 @@
   "version": "0.2.0",
   "description": "Create a Phyllo site or theme.",
   "keywords": [
+    "bun",
+    "cli",
     "create",
     "phyllo",
-    "static-site-generator",
-    "template",
-    "starter",
     "project",
-    "bun",
-    "cli"
+    "starter",
+    "static-site-generator",
+    "template"
   ],
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/phyllojs/phyllo.git",
     "directory": "packages/create-phyllo"
   },
-  "license": "MIT",
-  "type": "module",
-  "exports": "./src/index.ts",
   "bin": {
     "create-phyllo": "./src/index.ts"
   },
@@ -27,18 +25,20 @@
     "src",
     "templates"
   ],
+  "type": "module",
+  "exports": "./src/index.ts",
   "dependencies": {
     "@types/validate-npm-package-name": "^4.0.2",
     "rebake": "^0.1.0",
     "validate-npm-package-name": "^8.0.0"
   },
   "devEngines": {
-    "runtime": {
+    "packageManager": {
       "name": "bun",
       "version": ">=1.5.0",
       "onFail": "warn"
     },
-    "packageManager": {
+    "runtime": {
       "name": "bun",
       "version": ">=1.5.0",
       "onFail": "warn"

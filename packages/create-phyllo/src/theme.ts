@@ -1,5 +1,4 @@
 import { devEngines } from '../package.json';
-
 import {
   copyTemplate,
   prepareDirectory,

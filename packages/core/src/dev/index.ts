@@ -1,5 +1,6 @@
-import { argv, spawn, write } from 'bun';
 import { join } from 'node:path';
+
+import { argv, spawn, write } from 'bun';
 
 import { resolveProjectPaths } from '../config/project';
 
