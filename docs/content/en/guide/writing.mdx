@@ -1,43 +1,51 @@
+---
+description: Format Markdown, give sections stable anchors, and add JavaScript expressions and interactive React components to MDX articles.
+---
+
 import { Callout } from 'phyllo-theme-docs';
 
 import CopyCommand from '../../components/CopyCommand';
 
 # Writing articles \{#writing\}
 
-This page covers the basics of formatting articles, using components, and writing browser-side code. Articles come in two extensions. `.mdx` supports Markdown and JSX, so you can use components and expressions in the content. `.md` parses Markdown only. Both file types share the same formatting syntax and page URL rules.
+Both `.md` and `.mdx` support Markdown formatting. Use `.mdx` when you want to include JavaScript expressions or React components in an article.
 
 ## Basic formatting \{#markdown\}
 
-Headings, paragraphs, lists, blockquotes, tables, and task lists are written the same way as in Markdown:
+Start headings with `#` and separate paragraphs with a blank line. Start list items with `-` or `1.` followed by a space.
 
 ```md
-## Check the environment
+## Check your setup
 
-Make sure the tools you need are installed.
+Make sure you have the tools you need.
 
 - A text editor
 - Bun
 
 1. Open the project directory.
 2. Install dependencies.
-3. Start the dev server.
+3. Start the development server.
 ```
 
-Phyllo enables GFM (GitHub Flavored Markdown) support by default. Both `.md` and `.mdx` files can use tables and task lists. For the complete Markdown syntax, see the [Markdown guide](https://www.markdownguide.org/basic-syntax/). This page does not repeat it.
+Phyllo supports GitHub Flavored Markdown (GFM) by default, so you can use tables and task lists in both file formats. See the [Markdown Guide](https://www.markdownguide.org/basic-syntax/) for the basics.
 
 ## Section anchors \{#anchors\}
 
-A heading can specify an anchor so that links can jump to that section:
+Phyllo generates anchors from the static text of each heading. Two `## Install` headings in the same file get the anchors `#install` and `#install-2`. You can also set an anchor yourself.
 
 ```mdx
-## Prepare the environment \{#prerequisites\}
+## Set up your environment \{#prerequisites\}
 ```
 
-An anchor appears in the URL after `#`, for example `/guide/installation#prerequisites`. The braces and backslashes are not shown on the page. Anchors on the same page must be unique. English words are recommended, so that pages in different languages can share the same links. Only second- and third-level headings appear in the page outline on the right.
+A link to this section might look like `/guide/installation#prerequisites`. You can change the heading text without breaking the link or use the same anchor across translations.
+
+Phyllo skips MDX expressions when generating anchors. A heading made up entirely of expressions, such as `# {frontmatter.title}`, gets the default anchor `#section`. [Set an explicit anchor](./frontmatter.mdx#read-in-content) for headings like these.
+
+Each file gets its own set of anchors. If an article and an imported MDX snippet both contain `## Install`, both get `#install`. Rendering them on the same page causes a [duplicate anchor error](../about/troubleshooting.mdx#duplicate-anchor). Give one of the headings a different anchor, such as `## Install \{#cli-install\}`.
 
 ## Code blocks \{#code\}
 
-Inline code uses a pair of backticks, for example `bun run dev`. For multi-line code, wrap it in three backticks and put the language after the opening backticks:
+Wrap inline code such as `bun run dev` in single backticks. For multiple lines, use three backticks on either side of the code and add the language after the opening backticks.
 
 ````md
 ```ts
@@ -46,47 +54,29 @@ console.log(message);
 ```
 ````
 
-Phyllo highlights code blocks with Shiki by default. Common languages include `mdx`, `ts`, `tsx`, `js`, `json`, and `sh`. When you omit the language, write `text`, or use an unknown language, the code is displayed as plain text. Inline code is not highlighted.
+Phyllo uses Shiki to highlight code blocks by default. Common language identifiers include `mdx`, `ts`, `tsx`, `js`, `json`, and `sh`. If you omit the language, specify `text`, or enter an unknown language, Phyllo renders the block as plain text. Inline code has no syntax highlighting.
 
-To turn highlighting off or use a different highlighting plugin, see [Site configuration reference](../reference/configuration.mdx#markdown).
+To turn off highlighting or use a different plugin, see the [configuration reference](../reference/configuration.mdx#markdown).
 
 ## Expressions \{#expressions\}
 
-MDX lets you write JavaScript expressions in the content. A common use is to define a value that appears repeatedly in one place and reference it in the text:
+You can embed JavaScript expressions in MDX. For example, define a value once and reuse it throughout an article.
 
 ```mdx
-export const minimumBun = '1.4';
+export const minimumBun = '1.5';
 
 Phyllo requires Bun {minimumBun} or later.
 ```
 
-`export const` defines a variable at the top of the file, and `{minimumBun}` in braces is replaced with its value at build time. The text above renders as:
-
-Phyllo requires Bun 1.4 or later.
+Use `export const` to declare a constant at the top level of an MDX file. The `export` keyword is required here. In the body, `{minimumBun}` displays the value of that constant.
 
 To show the braces themselves, put them in inline code or a code block.
 
-## Using components \{#components\}
+## Create a component \{#create-component\}
 
-Import a component with `import`, then write it into the content like a tag. The component below lives in `content/components/CopyCommand.tsx` and copies a command. The import path is relative to the current file. For an article in the root of `content/`, the code looks like this:
+To let readers copy an installation command, add a button to the article. Create `content/components/CopyCommand.tsx` and define a React component in it.
 
-```mdx
-import CopyCommand from './components/CopyCommand';
-
-<CopyCommand command="bun add phyllo" label="Copy install command" />
-```
-
-If the article is in a subdirectory, adjust the path for its depth. For example, an article in `content/en/guide/` uses `../../components/CopyCommand`.
-
-**Result**
-
-<CopyCommand command="bun add phyllo" label="Copy install command" />
-
-Component props pass data into the component. Above, `command` is the command to copy, and `label` is the button text. If a component is not imported, the build reports an error. For the exact error message, see [Troubleshooting](../about/troubleshooting.mdx#missing-import). How to write a component and which props are available are covered in the next section.
-
-## Creating a component \{#create-component\}
-
-A component is a TypeScript file that returns JSX. The implementation of `content/components/CopyCommand.tsx` looks like this:
+A `.tsx` file lets you use JSX in TypeScript. JSX extends JavaScript syntax so you can write HTML-like tags. Phyllo won’t create a page for the component.
 
 ```tsx
 import { useState } from 'react';
@@ -117,30 +107,44 @@ export default function CopyCommand({
 }
 ```
 
-`useState(false)` tracks whether the button has already copied, and returns the current value `copied` and the update function `setCopied`. `copy()` writes the command to the clipboard and, on success, sets `copied` to `true`, which changes the button text. Component files themselves do not generate pages.
+When a reader clicks the button, `copy()` writes the command to the clipboard. If the copy succeeds, `setCopied(true)` updates the component’s state and the button reads **Copied**.
 
-## Using theme components \{#theme-components\}
+## Use the component \{#components\}
 
-A theme can export content components for articles to use with `import`. Here is a component exported by this site's theme:
+Import the component in `content/getting-started.mdx`. Put the `import` before the article text and leave a blank line between them.
+
+```mdx
+import CopyCommand from './components/CopyCommand';
+
+<CopyCommand command="bun add phyllo" label="Copy install command" />
+```
+
+<CopyCommand command="bun add phyllo" label="Copy install command" copiedLabel="Copied" />
+
+`command` is the text to copy. `label` sets the button text and defaults to **Copy command**.
+
+The import path is relative to the article. For an article in `content/en/guide/`, use `../../components/CopyCommand`. If you forget the import, the build reports a [missing component](../about/troubleshooting.mdx#missing-import).
+
+## Use a theme component \{#theme-components\}
+
+This site uses the documentation theme’s `Callout` component for notes. If you’re still using the custom theme from *Getting started*, [install and enable the documentation theme](../themes/installation.mdx#npm-themes) before trying this example.
 
 ```mdx
 import { Callout } from 'phyllo-theme-docs';
 
-<Callout title="Version requirement">Phyllo requires Bun 1.4 or later.</Callout>
+<Callout title="Version requirement">Phyllo requires Bun 1.5 or later.</Callout>
 ```
 
-**Result**
+<Callout title="Version requirement">Phyllo requires Bun 1.5 or later.</Callout>
 
-<Callout title="Version requirement">Phyllo requires Bun 1.4 or later.</Callout>
+Import components from the theme package just as you would import your own components. Check your theme’s documentation to see which components it exports.
 
-Components exported by a theme are imported from the theme package, the same way as your own components. For the available components, see the documentation of the theme you use.
+## Run code in the browser \{#browser-code\}
 
-## Code in the browser \{#browser-code\}
+Phyllo runs components at build time to generate the initial HTML. Event handlers and state updates start working once the browser loads the page scripts.
 
-Phyllo runs components at build time to generate the page's initial HTML. Event handlers and state updates only take effect after the browser loads the page script.
+The build runs in Bun, which has no browser window. Put code that accesses `window`, `document`, or other browser APIs in event handlers or in `useEffect`. React runs the effect after the component appears in the browser.
 
-The build runs in Bun, where there is no browser window. Code that accesses objects such as `window` and `document` must go in an event callback or a `useEffect`. `useEffect` runs its code after the component appears in the browser.
+For example, `CopyCommand` only accesses `navigator.clipboard` when a reader clicks the button, so the build never tries to use the clipboard.
 
-The earlier component calls `navigator.clipboard`. That code sits in a click callback and runs only in the browser, so the site can still be deployed as static files.
-
-For how links, images, and other assets are handled, see [Links and assets](./links-and-assets.mdx).
+Next, see [Links and assets](./links-and-assets.mdx) for links, images, and other files.

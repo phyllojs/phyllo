@@ -3,9 +3,11 @@ import { useState } from 'react';
 export default function CopyCommand({
   command,
   label = '复制命令',
+  copiedLabel = '已复制',
 }: {
   command: string;
   label?: string;
+  copiedLabel?: string;
 }) {
   const [copied, setCopied] = useState(false);
 
@@ -20,7 +22,7 @@ export default function CopyCommand({
 
   return (
     <button type="button" onClick={copy}>
-      {copied ? '已复制' : label}
+      {copied ? copiedLabel : label}
     </button>
   );
 }

@@ -4,11 +4,11 @@ import CopyCommand from '../../components/CopyCommand';
 
 # 文章写作 \{#writing\}
 
-本页介绍文章的基本排版、组件用法和浏览器端代码的写法。文章有两种扩展名，`.mdx` 支持 Markdown 与 JSX，正文中可以使用组件和表达式。`.md` 只解析 Markdown。两种文件的排版语法和页面地址规则相同。
+`.md` 和 `.mdx` 都支持 Markdown 排版。如果文章需要使用 JavaScript 表达式或 React 组件，请选用 `.mdx`。
 
 ## 基本排版 \{#markdown\}
 
-标题、段落、列表、引用、表格和任务列表的写法与 Markdown 相同：
+用 `#` 标记标题，用空行分隔段落。列表项以 `-` 或 `1.` 开头，标记后留一个空格。
 
 ```md
 ## 检查环境
@@ -23,21 +23,25 @@ import CopyCommand from '../../components/CopyCommand';
 3. 启动预览。
 ```
 
-Phyllo 默认开启 GFM（GitHub 风格的 Markdown 扩展）支持。`.md` 和 `.mdx` 都可以使用表格和任务列表。Markdown 的完整语法见 [Markdown 官方指南](https://www.markdownguide.org/basic-syntax/)，本页不再重复。
+Phyllo 默认支持 GFM（GitHub 风格的 Markdown 扩展）。`.md` 和 `.mdx` 都可以使用表格和任务列表。基础语法见 [《Markdown Guide》](https://www.markdownguide.org/basic-syntax/)。
 
 ## 章节锚点 \{#anchors\}
 
-Phyllo 根据标题文字自动生成锚点，同名标题会补充后缀以保持唯一。也可以指定锚点，供链接跳转到指定小节：
+Phyllo 用标题中的静态文字生成锚点。同一文件中有两个 `## Install` 时，锚点分别是 `#install` 和 `#install-2`。也可以手动指定锚点。
 
 ```mdx
 ## 准备环境 \{#prerequisites\}
 ```
 
-锚点在地址中以 `#` 开头，例如 `/guide/installation#prerequisites`。花括号和反斜杠不会显示在页面上。同一页面的锚点需要唯一，建议使用英文单词，便于中英文页面共用同一批链接。只有二级和三级标题会进入页面右侧的页内大纲。
+指向这一节的链接可以写成 `/guide/installation#prerequisites`。修改标题「准备环境」不会改变链接。中英文页面也可以共用同一个锚点。
+
+Phyllo 生成锚点时会跳过 MDX 表达式。如果标题只包含表达式，例如 `# {frontmatter.title}`，默认锚点是 `#section`。建议为这样的标题 [指定锚点](./frontmatter.mdx#read-in-content)。
+
+Phyllo 为每个文件单独生成锚点。如果正文和导入的 MDX 片段各有一个 `## Install`，两者的锚点都是 `#install`。在同一页中渲染这两个标题时，Phyllo 会报告 [锚点重复](../about/troubleshooting.mdx#duplicate-anchor)。你可以把其中一个标题写成 `## Install \{#cli-install\}`。
 
 ## 代码块 \{#code\}
 
-行内代码使用一对反引号，例如 `bun run dev`。多行代码使用三个反引号包围，并在开头的反引号后标注语言：
+用一对反引号标记行内代码，例如 `bun run dev`。用三个反引号包围多行代码，在开头的反引号后标注语言。
 
 ````md
 ```ts
@@ -46,47 +50,27 @@ console.log(message);
 ```
 ````
 
-Phyllo 默认使用 Shiki 高亮代码块。常用语言包括 `mdx`、`ts`、`tsx`、`js`、`json` 和 `sh`。省略语言、填写 `text` 或未知语言时，代码按纯文本显示。行内代码不参与高亮。
+Phyllo 默认使用 Shiki 高亮代码块。常用的语言标识有 `mdx`、`ts`、`tsx`、`js`、`json` 和 `sh`。如果省略语言标识、填写 `text` 或使用未知标识，Phyllo 会显示纯文本。行内代码不参与高亮。
 
 关闭高亮或接入其他高亮插件的方法见 [站点配置参考](../reference/configuration.mdx#markdown)。
 
 ## 表达式 \{#expressions\}
 
-MDX 支持在正文中写 JavaScript 表达式。常见的用法是把反复出现的值定义在一处，再在正文里引用：
+MDX 支持在正文中使用 JavaScript 表达式。例如，可以把反复使用的值定义为常量，再在正文中引用。
 
 ```mdx
-export const minimumBun = '1.4';
+export const minimumBun = '1.5';
 
 Phyllo 需要 Bun {minimumBun} 或更高版本。
 ```
 
-`export const` 在文件顶部定义一个变量，花括号中的 `{minimumBun}` 在构建时替换为它的值。上面这段正文渲染为：
-
-Phyllo 需要 Bun 1.4 或更高版本。
+在 MDX 文件顶层用 `export const` 声明常量，不能省略 `export`。正文中的 `{minimumBun}` 会替换成这个常量的值。
 
 需要展示花括号本身时，把它放进行内代码或代码块。
 
-## 使用组件 \{#components\}
-
-组件通过 `import` 引入，再像标签一样写进正文。下面的组件保存在 `content/components/CopyCommand.tsx`，用于复制一段命令。导入路径相对于当前文件，文章在 `content/` 根目录时的写法如下：
-
-```mdx
-import CopyCommand from './components/CopyCommand';
-
-<CopyCommand command="bun add phyllo" label="复制安装命令" />
-```
-
-文章放在子目录时按层级调整，例如 `content/zh/guide/` 中的文章使用 `../../components/CopyCommand`。
-
-**结果展示**
-
-<CopyCommand command="bun add phyllo" label="复制安装命令" />
-
-组件的属性用于传入数据，上面的 `command` 是要复制的命令，`label` 是按钮文字。组件没有导入时，构建会报错，报错原文见 [故障排查](../about/troubleshooting.mdx#missing-import)。组件的写法和可用属性见下一节。
-
 ## 创建组件 \{#create-component\}
 
-组件是一个返回 JSX 的 TypeScript 文件，`content/components/CopyCommand.tsx` 的实现如下：
+要给安装命令添加复制按钮，先创建 `content/components/CopyCommand.tsx`，在文件中定义一个 React 组件。你可以在 `.tsx` 文件中用 TypeScript 编写 JSX（JavaScript 的语法扩展）。Phyllo 不会为这个文件生成页面。
 
 ```tsx
 import { useState } from 'react';
@@ -117,30 +101,44 @@ export default function CopyCommand({
 }
 ```
 
-`useState(false)` 保存按钮是否已经复制过，返回当前值 `copied` 和更新函数 `setCopied`。`copy()` 把命令写入剪贴板，成功后把 `copied` 设为 `true`，按钮文字随之变化。组件文件本身不会生成页面。
+点击按钮时，`copy()` 把命令写入剪贴板。复制成功后，`setCopied(true)` 更新组件状态，按钮文字变为「已复制」。
+
+## 使用组件 \{#components\}
+
+在 `content/getting-started.mdx` 中导入刚才创建的组件。把 `import` 放在正文之前，用空行与正文隔开。
+
+```mdx
+import CopyCommand from './components/CopyCommand';
+
+<CopyCommand command="bun add phyllo" label="复制安装命令" />
+```
+
+<CopyCommand command="bun add phyllo" label="复制安装命令" />
+
+`command` 是要复制的命令，`label` 是按钮文字。省略 `label` 时，按钮显示「复制命令」。
+
+导入路径相对于文章文件。如果文章在 `content/zh/guide/` 中，请把路径改为 `../../components/CopyCommand`。漏写 `import` 时，构建会报告 [组件未定义](../about/troubleshooting.mdx#missing-import)。
 
 ## 使用主题组件 \{#theme-components\}
 
-主题可以导出内容组件，供文章通过 `import` 使用。下面是本站主题导出的一个组件：
+本站使用文档主题的 `Callout` 组件显示提示框。如果你仍在使用《快速上手》中的自定义主题，请先 [安装并启用文档主题](../themes/installation.mdx#npm-themes)，再试用下面的示例。
 
 ```mdx
 import { Callout } from 'phyllo-theme-docs';
 
-<Callout title="版本要求">Phyllo 需要 Bun 1.4 或更高版本。</Callout>
+<Callout title="版本要求">Phyllo 需要 Bun 1.5 或更高版本。</Callout>
 ```
 
-**结果展示**
+<Callout title="版本要求">Phyllo 需要 Bun 1.5 或更高版本。</Callout>
 
-<Callout title="版本要求">Phyllo 需要 Bun 1.4 或更高版本。</Callout>
-
-主题导出的组件从主题包导入，写法与项目自己的组件相同。具体有哪些组件，以所用主题的文档为准。
+从主题包导入组件的写法与导入站点组件相同。可用组件见所用主题的文档。
 
 ## 浏览器中的代码 \{#browser-code\}
 
 Phyllo 在构建时执行组件，生成页面的初始 HTML。浏览器加载页面脚本后，事件处理和状态更新才会生效。
 
-构建过程在 Bun 中执行，此时没有浏览器窗口。访问 `window`、`document` 等对象的代码需要放在事件回调或 `useEffect` 中。`useEffect` 在组件显示到浏览器后运行。
+Bun 执行构建时没有浏览器窗口。请将访问 `window`、`document` 等对象的代码放在事件回调或 `useEffect` 中。浏览器显示组件后，React 才会执行 `useEffect` 中的代码。
 
-上一个组件调用 `navigator.clipboard`。这段代码位于点击回调中，只在浏览器里执行，站点因此仍然可以部署为静态文件。
+例如，`CopyCommand` 只在读者点击按钮时调用 `navigator.clipboard`，构建时不会访问剪贴板。
 
 链接、图片和其他资源的处理方式见 [链接与资源](./links-and-assets.mdx)。
