@@ -1,10 +1,10 @@
 # 页面与路由 \{#routing\}
 
-`content/` 中的每个文件都会生成一个页面，文件的相对路径决定页面地址。本页说明地址规则与常见冲突。
+Phyllo 根据 `.md` 和 `.mdx` 文件在 `content/` 下的相对路径生成页面地址。以 `.` 开头的文件和目录不生成页面。
 
 ## 新建页面 \{#create-page\}
 
-在内容目录中新建文件，文件名以 `.mdx` 或 `.md` 结尾，即添加一个页面。例如，`content/hello.mdx` 的内容如下：
+在内容目录中新建一个 `.mdx` 或 `.md` 文件，即可添加页面。例如，在 `content/hello.mdx` 中写入以下内容。
 
 ```mdx
 # 你好，Phyllo
@@ -14,7 +14,7 @@
 
 保存后，开发服务会在 `/hello` 提供该页面。删除文件，页面随之消失。两种扩展名的区别见 [文章写作](./writing.mdx)。
 
-文章可以分目录按章节保存：
+你可以按章节分目录存放文章。
 
 ```text
 content/
@@ -25,11 +25,11 @@ content/
 └── index.mdx
 ```
 
-目录名会进入页面地址。移动文件会改变地址，指向它的链接需要同步更新。需要保持旧地址可用时，在站点配置中写一条重定向，见 [站点配置参考](../reference/configuration.mdx#redirects)。
+目录名是页面地址的一部分。移动文件后，请同步更新指向它的链接。要让旧地址继续生效，可以在站点配置中添加 [重定向规则](../reference/configuration.mdx#redirects)。
 
 ## 文件与页面地址 \{#page-urls\}
 
-文件路径决定页面地址，扩展名在地址中省略：
+文件路径决定页面地址。Phyllo 会省略文件扩展名。
 
 | 源文件                           | 页面地址              |
 | -------------------------------- | --------------------- |
@@ -38,9 +38,11 @@ content/
 | `content/guide/installation.mdx` | `/guide/installation` |
 | `content/guide/index.mdx`        | `/guide`              |
 
-地址以 `/` 开头，除根路径外不带尾斜杠。`.md` 与 `.mdx` 文件的地址规则相同。
+页面地址以 `/` 开头，除根路径外不带尾斜杠。`.md` 与 `.mdx` 文件的地址规则相同。
 
-## index 文件 \{#index-files\}
+预览时，访问 `/guide/` 或 `/guide.html` 会跳转到 `/guide`。部署后，[托管服务](./deployment.mdx#hosting) 负责处理这些地址。
+
+## `index` 文件 \{#index-files\}
 
 `index.md` 或 `index.mdx` 映射到所在目录的地址，文件名不出现在地址中。根目录的 `index` 对应 `/`，`guide/index` 对应 `/guide`。
 
@@ -48,14 +50,18 @@ content/
 
 ## 地址冲突 \{#conflicts\}
 
-以下情况会产生同一地址，构建时直接报错：
+每个页面地址只能对应一个源文件。下面两组文件都会造成 `/guide` 地址冲突。
 
-- 同一目录下同名的 `.md` 和 `.mdx` 文件。
-- `content/guide.mdx` 与 `content/guide/index.mdx`。
+- `content/guide.md` 与 `content/guide.mdx`
+- `content/guide.md` 与 `content/guide/index.mdx`
 
-报错信息包含冲突地址和涉及的源文件。预览时只有冲突地址返回错误，其他页面正常访问。
+`phyllo sync`、`phyllo dev` 和 `phyllo build` 都会列出冲突地址和对应的源文件。保留其中一个文件，或修改另一个文件的路径。
 
-路径前缀 `/_phyllo/` 保留给构建资源，不能用作内容目录名。显式重定向优先于同一地址的内容页面，规则见 [站点配置参考](../reference/configuration.mdx#redirects)。
+Phyllo 为构建资源预留了 `/_phyllo` 及其子路径。页面不能使用这些地址。
+
+`phyllo dev` 和 `phyllo build` 还会检查输出文件与页面、重定向和静态文件的冲突。例如，`guide.mdx` 会生成 `guide.html`。此时不能再添加 `guide.html.mdx`，也不能把 `/guide.html` 设为重定向来源。首页同样占用 `/index.html`。
+
+地址冲突会中断整站预览。解决冲突后，开发服务会自动重建站点。需要让已有页面跳到新地址时，可以配置 [重定向](../reference/configuration.mdx#redirects)。
 
 ## 文件名建议 \{#file-names\}
 

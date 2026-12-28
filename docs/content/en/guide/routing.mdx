@@ -1,10 +1,14 @@
-# Pages and routing \{#routing\}
+---
+description: See how Phyllo maps files to URLs, handles index pages, and detects conflicting routes.
+---
 
-Every file in `content/` generates a page, and the file's relative path determines the page URL. This page explains the URL rules and common conflicts.
+# Pages and routes \{#routing\}
 
-## Creating a page \{#create-page\}
+Phyllo derives page URLs from the paths of `.md` and `.mdx` files relative to `content/`. It skips files and directories whose names start with a dot (`.`).
 
-Create a file in the content directory with a name ending in `.mdx` or `.md`, and you have added a page. For example, the contents of `content/hello.mdx` are:
+## Create a page \{#create-page\}
+
+Add a `.mdx` or `.md` file to the content directory to create a page. For example, save the following text in `content/hello.mdx`.
 
 ```mdx
 # Hello, Phyllo
@@ -12,9 +16,9 @@ Create a file in the content directory with a name ending in `.mdx` or `.md`, an
 This is my first article.
 ```
 
-After you save the file, the dev server serves the page at `/hello`. Delete the file, and the page disappears. For the difference between the two extensions, see [Writing articles](./writing.mdx).
+The development server makes the page available at `/hello` as soon as you save the file. Delete the file to remove the page. See [Writing articles](./writing.mdx) for the difference between the two extensions.
 
-Articles can be grouped into directories by chapter:
+Use directories to group articles by chapter.
 
 ```text
 content/
@@ -25,11 +29,11 @@ content/
 └── index.mdx
 ```
 
-Directory names become part of the page URL. Moving a file changes its URL, and links to it must be updated as well. To keep an old URL working, add a redirect in the site configuration. See [Site configuration reference](../reference/configuration.mdx#redirects).
+Directory names become part of the URL. When you move a file, update any links to it. To keep the old URL working, [add a redirect](../reference/configuration.mdx#redirects) to the site configuration.
 
-## Files and page URLs \{#page-urls\}
+## From files to URLs \{#page-urls\}
 
-The file path determines the page URL, and the extension is omitted from the URL:
+Page URLs follow the file path without the extension.
 
 | Source file                      | Page URL              |
 | -------------------------------- | --------------------- |
@@ -38,27 +42,31 @@ The file path determines the page URL, and the extension is omitted from the URL
 | `content/guide/installation.mdx` | `/guide/installation` |
 | `content/guide/index.mdx`        | `/guide`              |
 
-URLs start with `/` and have no trailing slash except for the root path. `.md` and `.mdx` files follow the same URL rules.
+URLs start with `/` and have no trailing slash except at the root. The same rules apply to `.md` and `.mdx` files.
 
-## index files \{#index-files\}
+During development, both `/guide/` and `/guide.html` redirect to `/guide`. After deployment, your [hosting service](./deployment.mdx#hosting) handles those URLs.
 
-`index.md` or `index.mdx` maps to the URL of its directory, and the file name does not appear in the URL. The `index` file in the root directory maps to `/`, and `guide/index` maps to `/guide`.
+## `index` files \{#index-files\}
 
-To give a directory a landing page, write the content in its `index` file. No extra configuration is needed.
+An `index.md` or `index.mdx` file uses the URL of its directory. For example, the top-level `index` maps to `/`, and `guide/index` maps to `/guide`.
 
-## URL conflicts \{#conflicts\}
+To give a directory a landing page, write the content in its `index` file. No configuration is required.
 
-The following cases produce the same URL and cause the build to fail:
+## Route conflicts \{#conflicts\}
 
-- A `.md` and an `.mdx` file with the same name in the same directory.
-- `content/guide.mdx` and `content/guide/index.mdx`.
+Only one source file can claim a given URL. Both of these pairs would compete for `/guide`.
 
-The error message includes the conflicting URL and the source files involved. While the dev server is running, only the conflicting URL returns an error, and other pages load normally.
+- `content/guide.md` and `content/guide.mdx`
+- `content/guide.md` and `content/guide/index.mdx`
 
-The path prefix `/_phyllo/` is reserved for build assets and cannot be used as a content directory name. An explicit redirect takes precedence over a content page with the same URL. For the rules, see [Site configuration reference](../reference/configuration.mdx#redirects).
+`phyllo sync`, `phyllo dev`, and `phyllo build` report the duplicate URL and list the files that claim it. Keep one file or move the other to a different path. Phyllo reserves `/_phyllo` and all paths under it for build assets.
 
-## File name recommendations \{#file-names\}
+`phyllo dev` and `phyllo build` also check for conflicts between output files, page URLs, redirects, and static files. For example, `guide.mdx` produces `guide.html`, so you can’t also add `guide.html.mdx` or redirect from `/guide.html`. The homepage likewise reserves `/index.html`.
 
-Use lowercase English words for file names, separated by hyphens, for example `getting-started.mdx`. Article titles can use any language, and the title does not have to match the file name. This keeps encoded characters out of URLs and makes them easier to type in links and in the terminal.
+A conflict interrupts the preview for the entire site. The server rebuilds automatically once you resolve it. To send readers from an existing page to a new URL, [configure a redirect](../reference/configuration.mdx#redirects).
 
-For how to write content, see [Writing articles](./writing.mdx).
+## Naming files \{#file-names\}
+
+Use lowercase English words separated by hyphens, as in `getting-started.mdx`. The article title can be in any language and can differ from the filename. This keeps URLs easy to type in links and terminals and avoids percent-encoded characters.
+
+Next, see [Writing articles](./writing.mdx).
