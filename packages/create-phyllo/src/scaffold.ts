@@ -4,8 +4,13 @@ import { join, resolve } from 'node:path';
 import { file, Glob, write } from 'bun';
 import validate from 'validate-npm-package-name';
 
+import { devEngines } from '../package.json';
+
 /** 模板目录。 */
 export const TEMPLATE_DIR = join(import.meta.dir, '..', 'templates');
+
+/** 站点和主题模板使用同一系列的 Phyllo 包。 */
+export const PHYLLO_VERSION = '^0.2.0';
 
 /**
  * 判断名称是否可以创建为新 npm 包。
@@ -63,16 +68,6 @@ export async function prepareDirectory(directory: string): Promise<string> {
 }
 
 /**
- * 序列化 JSON 值，续行保持模板中的两空格缩进。
- *
- * @param value - 待序列化的值。
- * @returns 可直接放入 `.tpl` 模板的 JSON 文本。
- */
-export function templateJson(value: unknown): string {
-  return JSON.stringify(value, null, 2).replaceAll('\n', '\n  ');
-}
-
-/**
  * 用值替换模板中的 `__NAME__` 占位符。
  *
  * @param source - 模板内容。
@@ -105,6 +100,11 @@ export async function copyTemplate(
   values: Record<string, string>,
 ): Promise<void> {
   const template = join(TEMPLATE_DIR, name);
+  const replacements = {
+    PHYLLO_VERSION,
+    DEV_ENGINES: JSON.stringify(devEngines, null, 2).replaceAll('\n', '\n  '),
+    ...values,
+  };
 
   for await (const path of new Glob('**/*').scan({
     cwd: template,
@@ -115,7 +115,7 @@ export async function copyTemplate(
     if (path.endsWith('.tpl')) {
       await write(
         join(root, path.replace(/\.tpl$/, '')),
-        fill(await source.text(), values),
+        fill(await source.text(), replacements),
       );
     } else {
       await write(join(root, path), source);

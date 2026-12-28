@@ -8,7 +8,7 @@
     "typecheck": "tsc --noEmit"
   },
   "peerDependencies": {
-    "phyllo": "^0.2.0",
+    "phyllo": "__PHYLLO_VERSION__",
     "react": "^19.3.0"
   },
   "devDependencies": {

@@ -1,8 +1,6 @@
-import { devEngines } from '../package.json';
 import {
   copyTemplate,
   prepareDirectory,
-  templateJson,
   validatePackageName,
 } from './scaffold';
 
@@ -22,10 +20,7 @@ export async function createTheme(
 
   const root = await prepareDirectory(directory);
 
-  await copyTemplate('theme', root, {
-    NAME: name,
-    DEV_ENGINES: templateJson(devEngines),
-  });
+  await copyTemplate('theme', root, { NAME: name });
 
   return root;
 }

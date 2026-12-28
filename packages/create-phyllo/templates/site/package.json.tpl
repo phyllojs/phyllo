@@ -10,14 +10,14 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "phyllo": "^0.2.0",
+    "phyllo": "__PHYLLO_VERSION__",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
-    "__THEME__": "__THEME_VERSION__"
+    __THEME__: "__THEME_VERSION__"
   },
   "devDependencies": {
-    "@phyllo/cli": "^0.2.0",
-    "@phyllo/core": "^0.2.0",
+    "@phyllo/cli": "__PHYLLO_VERSION__",
+    "@phyllo/core": "__PHYLLO_VERSION__",
     "@types/bun": "^1.5.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",

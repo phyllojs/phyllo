@@ -4,16 +4,16 @@ import { file, write } from 'bun';
 import { input, select } from 'rebake/prompts';
 import validate from 'validate-npm-package-name';
 
-import { devEngines } from '../package.json';
 import {
   copyTemplate,
   isValidPackageName,
+  PHYLLO_VERSION,
   prepareDirectory,
   TEMPLATE_DIR,
-  templateJson,
-  validatePackageName,
 } from './scaffold';
 import { createTheme } from './theme';
+
+const DOCS_THEME = 'phyllo-theme-docs';
 
 /**
  * 站点主题选择结果。
@@ -21,7 +21,7 @@ import { createTheme } from './theme';
 interface ThemeChoice {
   /** 主题包名。 */
   name: string;
-  /** 本地主题目录名，使用内置主题时省略。 */
+  /** 本地主题目录名，使用已发布的主题时省略。 */
   local?: string;
 }
 
@@ -33,7 +33,7 @@ interface ThemeChoice {
  */
 function chooseTheme(): ThemeChoice {
   const choice = select('Choose a theme', [
-    { label: 'Documentation', value: 'phyllo-theme-docs' },
+    { label: 'Documentation', value: DOCS_THEME },
     { label: 'Custom theme', value: 'custom' },
   ]);
 
@@ -79,24 +79,23 @@ export async function createProject(
   const choice = theme ? { name: theme } : chooseTheme();
 
   if (choice.local) {
-    validatePackageName(choice.name);
+    await createTheme(join(root, 'themes', choice.local), choice.name);
   } else if (!validate(choice.name).validForOldPackages) {
     throw new Error(`Use a valid npm theme package name: ${choice.name}`);
   }
 
-  const docs = !choice.local && choice.name === 'phyllo-theme-docs';
+  const docs = !choice.local && choice.name === DOCS_THEME;
 
   await copyTemplate('site', root, {
     NAME: name,
-    THEME: choice.name,
-    THEME_LITERAL: JSON.stringify(choice.name),
-    THEME_VERSION: choice.local ? 'workspace:*' : docs ? '^0.2.0' : 'latest',
-    DEV_ENGINES: templateJson(devEngines),
+    THEME: JSON.stringify(choice.name),
+    THEME_VERSION: choice.local
+      ? 'workspace:*'
+      : docs
+        ? PHYLLO_VERSION
+        : 'latest',
   });
 
-  if (choice.local) {
-    await createTheme(join(root, 'themes', choice.local), choice.name);
-  }
   await write(
     join(root, 'content/index.mdx'),
     docs ? file(join(TEMPLATE_DIR, 'docs/index.mdx')) : '',
