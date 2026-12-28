@@ -1,19 +1,12 @@
 # Phyllo
 
-Phyllo 是一个使用 Bun 开发和构建的静态站点框架，用 Markdown 或 MDX 编写文章。
+Phyllo 是一个静态站点框架。用 Markdown 或 MDX 写文章，用 React 定制主题，用 Bun 预览和构建站点。
 
-[English](./README.md) | 中文
-
-## 特性
-
-- **Bun 原生**：开发服务器和构建直接使用 Bun，不需要额外的构建工具链。
-- **Markdown 与 MDX**：文章使用 `.md` 或 `.mdx` 书写，MDX 在 Markdown 的基础上支持 JSX 组件和表达式。
-- **主题**：用 React 组件实现，不需要额外的构建配置。
-- **TypeScript 支持**：站点配置和主题接口都带类型定义，编辑器可以补全并检查错误。
+[English](./README.md) | 中文 | [文档](https://phyllo.js.org/zh/guide/introduction)
 
 ## 快速上手
 
-需要 Bun 1.4 或更高版本。
+需要 [Bun 1.5 或更高版本](https://bun.com/docs/installation)。
 
 ```sh
 bun create phyllo my-site
@@ -22,15 +15,9 @@ bun install
 bun run dev
 ```
 
-向导会询问使用哪个主题。搭建文档站可以选 `phyllo-theme-docs`，也可以创建自己的主题放在 `themes/` 下。文章放在 `content/`，站点设置放在 `phyllo.config.ts`。
+选择 **Documentation** 使用文档主题，或选择 **Custom theme** 在 `themes/` 下创建本地主题。
 
-部署前构建：
-
-```sh
-bun run build
-```
-
-静态文件输出到 `dist/`。
+在 `content/` 中写文章，在 `phyllo.config.ts` 中配置站点。运行 `bun run build` 后，将 `dist/` 目录的内容 [部署到静态托管服务](https://phyllo.js.org/zh/guide/deployment)。
 
 ## 包
 
@@ -41,22 +28,3 @@ bun run build
 | [`@phyllo/cli`](./packages/cli)             | `phyllo` 命令行工具                          |
 | [`create-phyllo`](./packages/create-phyllo) | 站点与主题脚手架                             |
 | [`phyllo-theme-docs`](./themes/docs)        | 官方文档主题                                 |
-
-## 文档
-
-- [简介](https://phyllo.js.org/zh/guide/introduction)
-- [快速上手](https://phyllo.js.org/zh/guide/getting-started)
-- [文章写作](https://phyllo.js.org/zh/guide/writing)
-- [主题概述](https://phyllo.js.org/zh/themes/overview)
-- [部署](https://phyllo.js.org/zh/guide/deployment)
-- [站点配置](https://phyllo.js.org/zh/reference/configuration)
-- [Hooks](https://phyllo.js.org/zh/reference/hooks)
-- [命令行工具](https://phyllo.js.org/zh/reference/cli)
-
-## 参与贡献
-
-问题反馈和代码贡献请提交到 [GitHub](https://github.com/phyllojs/phyllo)。
-
-## 许可证
-
-本项目基于 [MIT 许可证](./LICENSE) 发布。

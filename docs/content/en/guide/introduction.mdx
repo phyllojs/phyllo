@@ -1,57 +1,32 @@
-import { Callout } from 'phyllo-theme-docs';
+---
+description: Learn how Phyllo turns Markdown and MDX articles into a static site with Bun and a React theme.
+---
 
 # Introduction \{#introduction\}
 
-## What is Phyllo \{#what-is-phyllo\}
+## What is Phyllo? \{#what-is-phyllo\}
 
-Phyllo is a static site framework built with Bun. It reads Markdown or MDX articles from a content directory, applies a theme, and generates static HTML files.
-
-Content lives in the articles. Page structure, navigation and styles come from the theme.
-
-For the steps to create your first site, see [Getting started](./getting-started.mdx).
-
-Here is the body of an article:
-
-```mdx
-import { Callout } from 'phyllo-theme-docs';
-
-Make sure Bun is installed before you begin.
-
-<Callout title="Version requirement">Phyllo requires Bun 1.4 or later.</Callout>
-```
-
-**Rendered result**
-
-Make sure Bun is installed before you begin.
-
-<Callout title="Version requirement">Phyllo requires Bun 1.4 or later.</Callout>
-
-This body shows the two basic parts of Phyllo:
-
-- **Articles**: Markdown or MDX files stored in the `content/` directory.
-- **Themes**: they provide page structure and styles. The callout above comes from the documentation theme this site uses.
-
-Components can come from a theme, or live in your project's own `content/components/` directory. Callouts, example panels and interactive demos can all be written as components and used in articles. You don't need dedicated Markdown syntax for them.
+Phyllo is a static site framework. Write in Markdown, or use MDX to include JSX in your articles. Choose a theme and build your site with Bun. You can deploy the generated HTML, stylesheets, and scripts to any static host.
 
 ## Bun and MDX \{#bun-and-mdx\}
 
-Phyllo is developed and built with Bun. Bun is a JavaScript runtime that handles command execution and dependency installation. Your project doesn't need an extra build toolchain.
+Use Bun 1.5 or later to install dependencies, preview your site locally, and build it for deployment. Once the site is live, readers only need a browser.
 
-You can write articles in Markdown or MDX. MDX supports JSX on top of Markdown. You can import components and expressions into the body to add interactivity to an article. The two file types can be mixed, and the extension decides which syntax is used.
+By default, articles live in `content/`. Save an article as `.md` if you only need Markdown. Use `.mdx` to import components or include JavaScript expressions in your text. You can keep both kinds of files in the same directory.
 
 ## Themes \{#themes\}
 
-Themes are published as packages and installed into a site. Enter the package name in the site configuration to enable one.
+A theme controls the layout, navigation, and styling of your pages. You can install a published theme or write one in your project. Either way, you select it by package name.
 
-The framework handles content parsing, routing, build output, redirects and the search index, and provides defaults such as `lang`, `title` and `description`. The theme handles page structure and outputs the HTML language and page metadata, then the framework appends `head` tags according to the site configuration. The same content with different themes can produce different kinds of sites. Official themes and custom themes are installed in the same way. For using and developing themes, see [Theme overview](../themes/overview.mdx).
+In an article, you can use a component from your theme, such as the documentation theme’s [`Callout`](./writing.mdx#theme-components). You can also [write your own component](./writing.mdx#create-component) to add a copy button to an installation command without changing the theme.
 
-## Prerequisites \{#prerequisites\}
+## What you need to know \{#prerequisites\}
 
-Following the guide requires basic terminal skills, while writing needs no programming knowledge. Using components and writing themes require JavaScript basics. Individual pages explain what you need to know in advance.
+You’ll run a few commands in a terminal to set up your site. You can write in Markdown without any programming experience. To build interactive components or themes, you’ll need some familiarity with JavaScript and React.
 
-## Learning paths \{#learning-paths\}
+## Where to start \{#learning-paths\}
 
-- To build your first site: [Getting started](./getting-started.mdx) gives the complete steps from creation to preview.
-- To understand design trade-offs: [FAQ](../about/faq.mdx) explains why Bun, MDX and React were chosen.
-- To design the look of pages: [Theme overview](../themes/overview.mdx) covers what themes can do and how to install them.
-- To look up configuration fields: [Site configuration reference](../reference/configuration.mdx) lists every option.
+- [Getting started](./getting-started.mdx) walks you through creating a site and previewing your first article.
+- [How themes work](../themes/overview.mdx) explains what themes do and how to install one.
+- [Site configuration reference](../reference/configuration.mdx) lists the available options and their defaults.
+- The [FAQ](../about/faq.mdx) explains why Phyllo uses Bun, MDX, and React.
