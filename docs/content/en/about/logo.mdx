@@ -1,28 +1,32 @@
-# Brand identity \{#brand\}
+---
+description: Discover the story behind Phyllo’s name and download the logo and its construction diagrams.
+---
 
-## Name origin \{#name\}
+# The Phyllo logo \{#brand\}
 
-Phyllo comes from [phyllo](https://ahdictionary.com/word/search.html?q=phyllo), which refers to thin sheets of pastry used in layers, and the word carries a sense of "leaf" in its origin. The pastry imagery of the name echoes Bun, and the thin sheets also bring to mind paper and writing.
+## Where the name comes from \{#name\}
 
-![A cut piece of layered filo pastry with a walnut filling.](/filo-pastry.jpg)
+[Phyllo](https://ahdictionary.com/word/search.html?q=phyllo) is a dough rolled into thin sheets and used in layers. The word comes from a term meaning “leaf.” The pastry is a nod to Bun, and the thin sheets bring to mind the pages of a book.
 
-Image from [Wikipedia](https://en.wikipedia.org/wiki/Filo) (CC BY-SA 3.0).
+![A piece of baklava cut open to show thin layers of pastry above and below the filling.](/filo-pastry.jpg)
 
-## Logo construction \{#construction\}
+[Baklava.jpg](https://commons.wikimedia.org/wiki/File:Baklava.jpg) comes from Wikimedia Commons and is licensed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
 
-The logo contains three asymmetric sheets. They unfold layer by layer, which keeps the layered feel and also brings to mind the pages of an open book.
+## How the logo is drawn \{#construction\}
 
-The shapes use solid fills, and the sheets keep a consistent gap, so the logo stays clear at small sizes. The top-left corner is the origin, and the coordinate space is `128 × 128`.
+Three asymmetrical sheets fan out like the pages of an open book. Their overlapping shapes echo the layers of pastry.
 
-![The geometric construction of Phyllo, with the three sheets in blue and the construction circles and lines in grey.](/logo-construction.svg)
+Solid fills and even gaps between the sheets keep the logo legible at small sizes. The design uses a `128 × 128` coordinate system with the origin at the top left.
 
-## Asset downloads \{#assets\}
+![The three sheets of the Phyllo logo in blue, with construction lines and circles in gray.](/logo-construction.svg)
 
-- [Project logo](/logo.svg)
-- [Geometric construction](/logo-construction.svg)
+## Downloads \{#assets\}
+
+- [Phyllo logo](/logo.svg)
+- [Construction diagram](/logo-construction.svg)
 - [Rounded corner details](/logo-corners.svg)
 
-The generation parameters for the project logo live in `scripts/logo.ts` in the source repository. To change the shapes, edit the generation script, then run it to update the logo and the diagrams:
+The `scripts/logo.ts` script in the Phyllo repository generates the logo and diagrams. To adjust the design, edit the parameters in the script and run this command from the repository root.
 
 ```sh
 bun run scripts/logo.ts
