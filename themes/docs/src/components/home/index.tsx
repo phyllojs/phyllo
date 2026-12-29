@@ -1,4 +1,4 @@
-import { useFrontmatter } from 'phyllo';
+import { useFrontmatter, withBase } from 'phyllo';
 import { Children, type PropsWithChildren } from 'react';
 
 import { type DocsFrontmatter } from '../../hooks/docs-data';
@@ -22,7 +22,9 @@ export function Hero({ children }: PropsWithChildren) {
   const image = hero?.image;
   const visual = content.length
     ? content
-    : image && <img src={image.src} alt={image.alt} width={320} />;
+    : image && (
+        <img src={withBase(site.base, image.src)} alt={image.alt} width={320} />
+      );
 
   return (
     <section className="docs-hero">
@@ -32,7 +34,11 @@ export function Hero({ children }: PropsWithChildren) {
         {actions.length > 0 && (
           <div className="hero-actions">
             {actions.map((action, index) => (
-              <a className="hero-link" href={action.href} key={index}>
+              <a
+                className="hero-link"
+                href={withBase(site.base, action.href)}
+                key={index}
+              >
                 {action.label}
                 <Icon name="arrow" />
               </a>

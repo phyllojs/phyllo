@@ -1,3 +1,4 @@
+import { withBase } from 'phyllo';
 import { useId } from 'react';
 
 import { Icon } from '../components/icon';
@@ -8,7 +9,9 @@ import { useDocs } from '../hooks/use-docs';
 /**
  * 渲染侧边栏条目，嵌套分组递归展开。
  */
-function SidebarItems({ items, url }: { items: SidebarEntry[]; url: string }) {
+function SidebarItems({ items }: { items: SidebarEntry[] }) {
+  const { site, page } = useDocs();
+
   return (
     <ul>
       {items.map((entry, index) => (
@@ -16,12 +19,12 @@ function SidebarItems({ items, url }: { items: SidebarEntry[]; url: string }) {
           {'items' in entry ? (
             <>
               <span className="sidebar-label">{entry.label}</span>
-              <SidebarItems items={entry.items} url={url} />
+              <SidebarItems items={entry.items} />
             </>
           ) : (
             <a
-              href={entry.href}
-              aria-current={entry.href === url ? 'page' : undefined}
+              href={withBase(site.base, entry.href)}
+              aria-current={entry.href === page.url ? 'page' : undefined}
             >
               {entry.label}
             </a>
@@ -49,7 +52,7 @@ function observeToggle(button: HTMLButtonElement) {
 
 /** 移动端展开目录，桌面端常驻侧栏。 */
 export function Sidebar() {
-  const { page, text, sections } = useDocs();
+  const { text, sections } = useDocs();
   const id = useId();
 
   return (
@@ -77,7 +80,7 @@ export function Sidebar() {
         {sections.map((group, index) => (
           <section className="sidebar-group" key={index}>
             <h2>{group.label}</h2>
-            <SidebarItems items={group.items} url={page.url} />
+            <SidebarItems items={group.items} />
           </section>
         ))}
       </div>

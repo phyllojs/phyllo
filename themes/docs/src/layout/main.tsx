@@ -1,3 +1,4 @@
+import { withBase } from 'phyllo';
 import type { PropsWithChildren } from 'react';
 
 import { Features, Hero } from '../components/home';
@@ -8,7 +9,8 @@ import { useDocs } from '../hooks/use-docs';
  * 正文区域：按布局输出文档正文、面包屑与上下篇导航。
  */
 export function Main({ id, children }: PropsWithChildren<{ id: string }>) {
-  const { layout, page, home, previous, next, breadcrumbs, text } = useDocs();
+  const { layout, page, site, home, previous, next, breadcrumbs, text } =
+    useDocs();
 
   return (
     <main
@@ -24,7 +26,7 @@ export function Main({ id, children }: PropsWithChildren<{ id: string }>) {
               <ol>
                 {home && (
                   <li>
-                    <a href={home}>{text.home}</a>
+                    <a href={withBase(site.base, home)}>{text.home}</a>
                   </li>
                 )}
                 {breadcrumbs.map((label, index) => (
@@ -37,7 +39,7 @@ export function Main({ id, children }: PropsWithChildren<{ id: string }>) {
           {(previous || next) && (
             <nav className="doc-pagination" aria-label={text.pagination}>
               {previous && (
-                <a href={previous.href} rel="prev">
+                <a href={withBase(site.base, previous.href)} rel="prev">
                   <small>
                     <Icon name="arrow" />
                     {text.previous}
@@ -46,7 +48,7 @@ export function Main({ id, children }: PropsWithChildren<{ id: string }>) {
                 </a>
               )}
               {next && (
-                <a href={next.href} rel="next">
+                <a href={withBase(site.base, next.href)} rel="next">
                   <small>
                     {text.next}
                     <Icon name="arrow" />

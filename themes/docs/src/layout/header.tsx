@@ -1,3 +1,5 @@
+import { withBase } from 'phyllo';
+
 import { ColorSchemeToggle } from '../components/color-scheme';
 import { Dropdown } from '../components/dropdown';
 import { Icon, LINK_ICON_LABELS } from '../components/icon';
@@ -13,8 +15,15 @@ export function Header() {
 
   return (
     <header className="docs-header">
-      <a className="docs-brand" href={home}>
-        {site.logo && <img src={site.logo} alt="" width="28" height="28" />}
+      <a className="docs-brand" href={home && withBase(site.base, home)}>
+        {site.logo && (
+          <img
+            src={withBase(site.base, site.logo)}
+            alt=""
+            width="28"
+            height="28"
+          />
+        )}
         <span>{site.title ?? 'Docs'}</span>
       </a>
 
@@ -30,7 +39,7 @@ export function Header() {
                 {link.items.map((entry, index) => (
                   <li key={index}>
                     <a
-                      href={entry.href}
+                      href={withBase(site.base, entry.href)}
                       aria-current={
                         activeNav === entry
                           ? page.url === entry.href
@@ -47,7 +56,7 @@ export function Header() {
             ) : (
               <a
                 className="header-control"
-                href={link.href}
+                href={withBase(site.base, link.href)}
                 key={index}
                 aria-current={
                   activeNav === link
@@ -72,7 +81,7 @@ export function Header() {
               <li key={language.lang}>
                 <a
                   className="language-option"
-                  href={language.url}
+                  href={language.url && withBase(site.base, language.url)}
                   lang={language.lang}
                   hrefLang={language.lang}
                   aria-current={language.current ? 'true' : undefined}
@@ -90,7 +99,7 @@ export function Header() {
             className="header-control icon-button"
             aria-label={LINK_ICON_LABELS[link.icon]}
             key={link.href}
-            href={link.href}
+            href={withBase(site.base, link.href)}
           >
             <Icon name={link.icon} />
           </a>
