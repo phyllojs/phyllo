@@ -60,7 +60,7 @@ bun run build
 
 Phyllo 把 `/404` 当作普通页面。开启本地搜索后，错误页的正文也会进入索引。
 
-《快速上手》中生成的本地主题会把 `/404` 列入导航。要隐藏这条链接，在 `themes/my-theme/src/index.tsx` 中将 `.filter(article => article.url !== '/')` 改为 `.filter(article => article.url !== '/' && article.url !== '/404')`。这只影响导航，不影响搜索。
+《快速上手》中生成的本地主题会把 `/404` 列入导航。要隐藏这条链接，请将 `themes/my-theme/src/index.tsx` 中的筛选条件改为 `!['/', '/404'].includes(article.path)`。这只影响导航，不影响搜索。
 
 请将托管服务配置为在找不到页面时返回 `404.html`，并将 HTTP 状态码设为 `404`。[Cloudflare Pages](https://developers.cloudflare.com/pages/configuration/serving-pages/#not-found-behavior) 会从请求所在的目录逐级向上查找 `404.html`，直到站点根目录。
 

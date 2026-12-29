@@ -1,5 +1,5 @@
 import { equal, match, notEqual, ok } from 'node:assert/strict';
-import { appendFile, mkdtempDisposable } from 'node:fs/promises';
+import { mkdtempDisposable, rename } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -85,15 +85,38 @@ await $`bun install`.cwd(theme);
 await $`bun run typecheck --skipLibCheck false`.cwd(theme);
 await $`bun install`.cwd(site);
 
-// 站点同时使用首页的 frontmatter 和 sync 生成的文章地址类型。
+// 验证子路径部署，以及从站点外运行时配置中的相对路径。
+const siteConfig = join(site, 'phyllo.config.ts');
+
+await rename(siteConfig, join(site, 'site.ts'));
+await write(
+  siteConfig,
+  [
+    "import site from './site';",
+    "export default { ...site, base: '/docs/' };",
+    "await Bun.file('./content/index.mdx').text();",
+  ].join('\n'),
+);
+
+// 站点同时使用首页的 frontmatter 和 sync 生成的文章路由类型。
 await write(
   join(site, 'content/check.ts'),
   [
-    "import type { ContentPages, HeadConfig } from 'phyllo';",
+    "import { type ContentPagePath, type HeadConfig, usePage, usePages } from 'phyllo';",
     "import { frontmatter } from './index.mdx';",
     '',
     'export const nav = frontmatter.nav;',
-    "export const url: keyof ContentPages = '/getting-started';",
+    '',
+    'export function useCurrentArticle() {',
+    '  const pages = new Map(usePages().map(page => [page.path, page]));',
+    '  return pages.get(usePage().path);',
+    '}',
+    '',
+    "export const path: ContentPagePath = '/getting-started';",
+    'type Article = ReturnType<typeof usePages>[number];',
+    "export const url: Article['url'] = '/docs/getting-started';",
+    '// @ts-expect-error 文章路由不含部署前缀。',
+    "export const deployed: Article['path'] = '/docs/getting-started';",
     '',
     "const src = '/analytics.js';",
     "const textContent = 'init()';",
@@ -123,14 +146,8 @@ new HTMLRewriter()
   })
   .transform(home);
 
-ok(links.has('/getting-started'), '首页缺少示例文章入口');
+ok(links.has('/docs/getting-started'), '首页的文章链接缺少部署前缀');
 ok(await file(join(site, 'dist/getting-started.html')).exists());
-
-// 从站点外运行时，配置里的相对路径仍以站点根目录为准。
-await appendFile(
-  join(site, 'phyllo.config.ts'),
-  "\nawait Bun.file('./content/index.mdx').text();\n",
-);
 
 await $`bun run phyllo sync ../site`.cwd(cli);
 await $`bun run phyllo build ../site`.cwd(cli);

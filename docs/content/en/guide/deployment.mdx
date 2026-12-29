@@ -64,7 +64,7 @@ Phyllo generates `dist/404.html`. If you prefer plain Markdown, use `content/404
 
 Phyllo treats `/404` like any other page. If you enable local search, the index includes the error page’s content.
 
-The local theme from *Getting started* lists `/404` in the navigation. To hide the link, open `themes/my-theme/src/index.tsx` and change `.filter(article => article.url !== '/')` to `.filter(article => article.url !== '/' && article.url !== '/404')`. This only changes the navigation. The page remains searchable.
+The local theme from *Getting started* lists `/404` in the navigation. To hide the link, change the filter condition in `themes/my-theme/src/index.tsx` to `!['/', '/404'].includes(article.path)`. The page remains searchable.
 
 Configure your host to serve `404.html` with HTTP status `404` for missing pages. [Cloudflare Pages](https://developers.cloudflare.com/pages/configuration/serving-pages/#not-found-behavior) looks for `404.html` in the requested directory and then in each parent directory up to the site root.
 
