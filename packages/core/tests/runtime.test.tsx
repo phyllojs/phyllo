@@ -1,22 +1,20 @@
 import { expect, test } from 'bun:test';
 
 import {
-  type ContentPage,
   HeadResources,
   type Resources,
   usePage,
   usePages,
   useSite,
-  withBase,
 } from 'phyllo';
-import { createApp } from 'phyllo/render';
+import { createApp, type PageSource } from 'phyllo/render';
 import type { PropsWithChildren } from 'react';
 
 import { resolveHead } from '../src/config';
 import { createRenderer, renderRedirect } from '../src/runtime';
 
-const PAGE: ContentPage = {
-  url: '/page',
+const PAGE: PageSource = {
+  path: '/page',
   title: 'Page',
   filePath: 'page.mdx',
   frontmatter: {},
@@ -97,17 +95,17 @@ test('文档形态头部资源', async () => {
   expect(html.match(/data-phyllo-resources/g)).toHaveLength(1);
 });
 
-test('并发渲染保留页面地址', async () => {
+test('接管数据保留站内路径', async () => {
   const runtimePages = [
     ...APP.pages,
-    { ...PAGE, url: '/404', filePath: '404.mdx' },
+    { ...PAGE, path: '/404', filePath: '404.mdx' },
   ];
   const resources: Resources = { styles: [], scripts: [] };
 
   for (const Layout of [Document, HeadFragment, Fragment, BodyOnly, Empty]) {
     const render = createRenderer(
       createApp({
-        site: APP.site,
+        site: { base: '/docs/' },
         Layout,
         pages: runtimePages,
         loaders: { ...APP.loaders, './404.mdx': async () => Page },
@@ -119,8 +117,8 @@ test('并发渲染保留页面地址', async () => {
       render('/page', resources),
     ]);
 
-    expect(notFound).toContain('"url":"/404"');
-    expect(page).toContain('"url":"/page"');
+    expect(notFound).toContain('"path":"/404"');
+    expect(page).toContain('"path":"/page"');
   }
 
   expect(resources).toEqual({ styles: [], scripts: [] });
@@ -130,13 +128,11 @@ test('并发渲染隔离站点与页面', async () => {
   function Article() {
     const site = useSite();
     const page = usePage();
-    const pages = usePages();
+    const article = usePages().find(article => article.path === page.path);
 
-    return (
-      <p>
-        {[site.title, withBase(site.base, page.url), pages.length].join(' ')}
-      </p>
-    );
+    expect(article?.url).toBe(page.url);
+
+    return <a href={page.url}>{site.title}</a>;
   }
 
   const options = {
@@ -149,18 +145,44 @@ test('并发渲染隔离站点与页面', async () => {
     createApp({
       ...options,
       site: { base: '/docs/', title: 'Guide' },
-      pages: [PAGE, { ...PAGE, url: '/guide', filePath: 'guide.mdx' }],
-      loaders: { ...APP.loaders, './guide.mdx': async () => Article },
+      pages: [
+        PAGE,
+        { ...PAGE, path: '/docs/guide', filePath: 'docs/guide.mdx' },
+      ],
+      loaders: { ...APP.loaders, './docs/guide.mdx': async () => Article },
     }),
   );
   const resources = { styles: [], scripts: [] };
   const [page, guide] = await Promise.all([
     first('/page', resources),
-    second('/guide', resources),
+    second('/docs/guide', resources),
   ]);
 
-  expect(page).toContain('<p>Example /page 1</p>');
-  expect(guide).toContain('<p>Guide /docs/guide 2</p>');
+  expect(page).toContain('<a href="/page">Example</a>');
+  expect(guide).toContain('<a href="/docs/docs/guide">Guide</a>');
+});
+
+test('虚拟首页使用部署路径', async () => {
+  function Home() {
+    const page = usePage();
+    const pages = usePages();
+
+    expect(page.filePath).toBeUndefined();
+    expect(pages.map(article => article.path)).toEqual(['/page']);
+
+    return <a href={page.url}>{page.path}</a>;
+  }
+
+  const render = createRenderer(
+    createApp({
+      ...APP,
+      Layout: Home,
+      site: { base: '/docs/' },
+    }),
+  );
+  const html = await render('/', { styles: [], scripts: [] });
+
+  expect(html).toContain('<a href="/docs/">/</a>');
 });
 
 test('未知页面', async () => {

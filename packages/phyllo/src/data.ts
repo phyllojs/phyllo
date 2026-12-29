@@ -21,9 +21,13 @@ export type Frontmatter = Record<string, unknown>;
 
 /**
  * 当前渲染页面的信息。
+ *
+ * @typeParam Path - 页面可用的站内路径。
  */
-export interface PageData {
-  /** 站内页面地址，不含部署路径。 */
+export interface PageData<Path extends string = string> {
+  /** 用于路由匹配的站内路径，不含部署前缀。 */
+  path: Path;
+  /** 包含部署前缀的访问地址，可直接用于链接。 */
   url: string;
   /** 页面名称。 */
   title: string;
@@ -39,10 +43,9 @@ export interface PageData {
 
 /**
  * 内容文件生成的页面。
- *
- * @typeParam Url - 页面地址类型，生成声明后收窄为已知地址。
  */
-export interface ContentPage<Url extends string = string> extends PageData {
-  url: Url;
+export interface ContentPage<
+  Path extends string = string,
+> extends PageData<Path> {
   filePath: string;
 }

@@ -4,7 +4,7 @@ import type { Project } from '../config/project';
 import { writeIfChanged } from '../utils/fs';
 import type { ContentPaths } from './paths';
 
-/** 将页面地址或目录名写成类型成员。 */
+/** 将页面路径或目录名写成类型成员。 */
 function typeMembers(paths: Iterable<string>) {
   return Array.from(paths, path => `    ${JSON.stringify(path)}: true;`);
 }
@@ -15,7 +15,7 @@ function typeMembers(paths: Iterable<string>) {
  * @param paths - 已通过冲突检查的页面路由。
  * @returns 供 `phyllo sync` 写入的声明文本。
  */
-export function createTypeSource({ byFile, urls }: ContentPaths): string {
+export function createTypeSource({ byFile, routes }: ContentPaths): string {
   const directories = new Set<string>();
 
   for (const file of byFile.keys()) {
@@ -34,7 +34,7 @@ export function createTypeSource({ byFile, urls }: ContentPaths): string {
     '',
     "declare module 'phyllo' {",
     '  interface ContentPages {',
-    ...typeMembers(urls),
+    ...typeMembers(routes),
     '  }',
     '',
     '  interface ContentDirectories {',
@@ -46,7 +46,7 @@ export function createTypeSource({ byFile, urls }: ContentPaths): string {
 }
 
 /**
- * 写入当前站点的页面地址和内容目录类型。
+ * 写入当前站点的页面路径和内容目录类型。
  *
  * @param project - 解析后的站点工程信息。
  * @param paths - 已通过冲突检查的页面路由。

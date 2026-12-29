@@ -10,7 +10,7 @@ export type {
 } from './search/types';
 
 /**
- * 站点生成的 .phyllo/types.d.ts 会把文章地址添加到此接口。
+ * 站点生成的 .phyllo/types.d.ts 会把文章路由添加到此接口。
  */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- 由生成的声明填充
 export interface ContentPages {}
@@ -18,7 +18,7 @@ export interface ContentPages {}
 /**
  * 未生成声明时退回 string，保证首次同步前也能正常使用。
  */
-export type ContentPageUrl = [keyof ContentPages] extends [never]
+export type ContentPagePath = [keyof ContentPages] extends [never]
   ? string
   : keyof ContentPages;
 

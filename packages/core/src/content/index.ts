@@ -2,7 +2,8 @@ import { readdir, realpath, stat } from 'node:fs/promises';
 import { dirname, join, relative, sep } from 'node:path';
 
 import { hash } from 'bun';
-import type { ContentPage, SearchDocument } from 'phyllo';
+import type { SearchDocument } from 'phyllo';
+import type { PageSource } from 'phyllo/render';
 
 import type { Project } from '../config/project';
 import type { ContentCache, createCompiler } from './compile';
@@ -13,7 +14,7 @@ import type { ContentPaths } from './paths';
  */
 export interface ContentIndex {
   /** 全部内容页面。 */
-  pages: ContentPage[];
+  pages: PageSource[];
   /** 需要作为页面入口打包的正文文件。 */
   entries: string[];
   /** 启用本地搜索时生成的索引地址。 */
@@ -161,17 +162,17 @@ export async function indexContent(
   { byFile }: ContentPaths,
   { project, compile, files }: ContentLoader,
 ): Promise<ContentIndex> {
-  const pages: ContentPage[] = [];
+  const pages: PageSource[] = [];
   const entries: string[] = [];
   const search: SearchDocument[] = [];
 
-  for (const [file, url] of byFile) {
+  for (const [file, path] of byFile) {
     const result = await compile(join(project.content, file));
 
     pages.push(result.page);
 
     // 重定向源页保留元数据，正文只在被显式导入时打包。
-    if (!Object.hasOwn(project.config.redirects, url)) {
+    if (!Object.hasOwn(project.config.redirects, path)) {
       entries.push(file);
       search.push(...result.search);
     }

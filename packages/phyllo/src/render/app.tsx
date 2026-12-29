@@ -21,29 +21,39 @@ interface AppOptions extends AppContext {
  * @returns 加载正文并创建页面渲染树的函数。
  */
 export function createApp(options: AppOptions) {
-  const { Layout, site, pages, home, loaders, searchUrl } = options;
+  const { Layout, site, loaders, searchUrl } = options;
+  const pages = options.pages.map(page => ({
+    ...page,
+    url: withBase(site.base, page.path),
+  }));
 
-  return async (url: string, resources: Resources) => {
+  return async (path: string, resources: Resources) => {
     // 部署路径变更时由热更新入口导航，避免将旧地址误判为已删除的页面。
-    if (import.meta.hot && location.pathname !== withBase(site.base, url)) {
+    if (import.meta.hot && location.pathname !== withBase(site.base, path)) {
       return null;
     }
-    const page =
-      pages.find(page => page.url === url) ?? (url === '/' ? home : undefined);
+    const article = pages.find(page => page.path === path);
 
-    if (!page) {
+    if (!article && path !== '/') {
       return;
     }
-    const load = page.filePath ? loaders[`./${page.filePath}`] : undefined;
+    const load = article && loaders[`./${article.filePath}`];
 
-    if (page.filePath && !load) {
+    if (article && !load) {
       // 删除文件时，Bun 可能先移除 glob 匹配，页面索引稍后才更新。
       if (import.meta.hot) {
         return null;
       }
-      throw new Error(`Missing content module: ${page.filePath}`);
+      throw new Error(`Missing content module: ${article.filePath}`);
     }
     const Content = await load?.();
+    const page = article ?? {
+      path,
+      url: site.base,
+      title: '',
+      frontmatter: {},
+      hasContent: false,
+    };
 
     return (
       <RenderContext value={{ site, pages, page, resources, searchUrl }}>

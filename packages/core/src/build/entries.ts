@@ -50,14 +50,10 @@ export async function writeEntries(
   { pages, entries, searchUrl }: ContentIndex,
   entryDir: string,
 ) {
-  const { base, title, description, lang, theme, redirects } = config;
+  const { base, title, description, lang, theme } = config;
   const context: AppContext = {
     site: { base, title, description, lang, search: !!searchUrl },
     pages,
-    home:
-      !Object.hasOwn(redirects, '/') && !pages.some(page => page.url === '/')
-        ? { url: '/', title: '', frontmatter: {}, hasContent: false }
-        : undefined,
     searchUrl,
   };
   const quote = JSON.stringify;

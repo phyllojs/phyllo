@@ -1,43 +1,51 @@
 import { expect, test } from 'bun:test';
 
-import type { ContentPage, PageData } from 'phyllo';
+import { type ContentPage, type PageData, withBase } from 'phyllo';
 
 import { type DocsFrontmatter, resolveDocs } from '../src/hooks/docs-data';
 
-const SITE = { base: '/' };
+const SITE = { base: '/docs/' };
 
 /**
  * 构造内容页面。
  */
 function contentPage(
-  url: string,
+  path: string,
   title: string,
   frontmatter: DocsFrontmatter = {},
 ): ContentPage {
   return {
-    url,
+    ...currentPage(path, frontmatter),
     title,
-    filePath: url === '/' ? 'index.mdx' : `${url.slice(1)}/index.mdx`,
-    frontmatter,
-    hasContent: true,
+    filePath: path === '/' ? 'index.mdx' : `${path.slice(1)}/index.mdx`,
   };
 }
 
 /**
  * 构造当前页面。
  */
-function currentPage(url: string, frontmatter: DocsFrontmatter = {}): PageData {
-  return { url, title: url, frontmatter, hasContent: true };
+function currentPage(
+  path: string,
+  frontmatter: DocsFrontmatter = {},
+): PageData {
+  return {
+    path,
+    url: withBase(SITE.base, path),
+    title: path,
+    frontmatter,
+    hasContent: true,
+  };
 }
 
 test('默认布局与界面文案', () => {
   const data = resolveDocs({
     site: { ...SITE, title: 'Site' },
     page: currentPage('/'),
-    pages: [contentPage('/', 'Home')],
+    pages: [],
   });
 
   expect(data.layout).toBe('home');
+  expect(data.home).toBe('/docs/');
   expect(data.isHome).toBe(true);
   expect(data.text.home).toBe('Overview');
   expect(data.search).toBe(false);
@@ -76,25 +84,25 @@ test('语言范围解析', () => {
   });
 
   const data = resolveDocs({
-    site: { base: '/docs/', title: 'Site' },
+    site: SITE,
     page: currentPage('/zh/guide'),
     pages,
   });
 
-  expect(data.home).toBe('/zh');
+  expect(data.home).toBe('/docs/zh');
   expect(data.lang).toBe('zh-CN');
   expect(data.text.home).toBe('概览');
   expect(data.searchDirectory).toBe('zh');
   expect(data.languages).toHaveLength(2);
 
   expect(data.languages.find(item => item.lang === 'en')?.url).toBe(
-    '/en/guide',
+    '/docs/en/guide',
   );
 
   expect(data.languages.find(item => item.lang === 'zh-CN')).toMatchObject({
     label: '简体中文',
     current: true,
-    url: '/zh/guide',
+    url: '/docs/zh/guide',
   });
 
   const english = resolveDocs({
@@ -107,7 +115,7 @@ test('语言范围解析', () => {
   expect(english.searchDirectory).toBe('en');
 
   expect(english.languages.find(item => item.lang === 'zh-CN')?.url).toBe(
-    '/zh/guide',
+    '/docs/zh/guide',
   );
 });
 
@@ -207,12 +215,12 @@ test('多语言首页覆盖根导航配置', () => {
 
   expect(data.isHome).toBe(true);
   expect(data.layout).toBe('home');
-  expect(data.site.nav).toEqual([{ label: '本地', href: '/zh' }]);
 
   const root = resolveDocs({ site: SITE, page: currentPage('/'), pages });
 
-  expect(root.nav).toEqual([{ label: 'Root', href: '/zh' }]);
-  expect(data.nav).toEqual([{ label: '本地', href: '/zh' }]);
+  expect(root.nav).toEqual([{ label: 'Root', href: '/docs/zh' }]);
+  expect(data.nav).toEqual([{ label: '本地', href: '/docs/zh' }]);
+  expect(data.activeNav?.label).toBe('本地');
 });
 
 test('语言首页地址冲突', () => {
@@ -239,7 +247,7 @@ test('多语言首页导航空值处理', () => {
     pages: [contentPage('/', 'Home', root), contentPage('/zh', '概览')],
   });
 
-  expect(inherit.site.nav).toEqual([{ label: 'Root', href: '/zh' }]);
+  expect(inherit.nav).toEqual([{ label: 'Root', href: '/docs/zh' }]);
 
   const cleared = resolveDocs({
     site: SITE,
@@ -250,7 +258,7 @@ test('多语言首页导航空值处理', () => {
     ],
   });
 
-  expect(cleared.site.nav).toEqual([]);
+  expect(cleared.nav).toEqual([]);
 
   expect(() =>
     resolveDocs({
@@ -299,16 +307,16 @@ test('导航与面包屑', () => {
 
   expect(data.activeNav?.label).toBe('指南');
   expect(data.breadcrumbs).toEqual(['开始']);
-  expect(data.previous?.href).toBe('/zh/guide');
+  expect(data.previous?.href).toBe('/docs/zh/guide');
   expect(data.next).toBeUndefined();
   expect(data.sections).toHaveLength(1);
   expect(section?.label).toBe('开始');
 
   expect(section?.items).toMatchObject([
-    { href: '/zh/guide', label: '介绍' },
-    { href: '/zh/guide/install', label: '安装' },
+    { href: '/docs/zh/guide', label: '介绍' },
+    { href: '/docs/zh/guide/install', label: '安装' },
   ]);
-  expect(guide).toMatchObject({ label: '指南', href: '/zh/guide' });
+  expect(guide).toMatchObject({ label: '指南', href: '/docs/zh/guide' });
 
   expect(github).toMatchObject({
     label: 'GitHub',
@@ -352,11 +360,11 @@ test('首页按所属章节显示侧栏', () => {
   });
   const [section] = data.sections;
 
-  expect(data.firstPage).toBe('/guide');
+  expect(data.firstPage).toBe('/docs/guide');
   expect(data.activeNav?.label).toBe('参考');
   expect(section?.label).toBe('配置');
   expect(data.breadcrumbs).toEqual(['配置']);
-  expect(data.next?.href).toBe('/config');
+  expect(data.next?.href).toBe('/docs/config');
 });
 
 test('侧栏跟随文章标题更新', () => {
@@ -374,7 +382,9 @@ test('侧栏跟随文章标题更新', () => {
     const data = resolveDocs({ site: SITE, page, pages: [home, page] });
     const [section] = data.sections;
 
-    expect(section?.items).toMatchObject([{ href: '/install', label: title }]);
+    expect(section?.items).toMatchObject([
+      { href: '/docs/install', label: title },
+    ]);
   }
 });
 
@@ -424,6 +434,8 @@ test('导航校验', () => {
         nav: [
           { label: '重定向', href: '/old-guide' },
           { label: '公共文件', href: '/manual.pdf' },
+          { label: 'GitHub', href: '//github.com/phyllojs/phyllo' },
+          { label: '安装', href: '#install' },
         ],
       }),
       contentPage('/guide', 'Guide'),
@@ -431,8 +443,10 @@ test('导航校验', () => {
   });
 
   expect(linked.nav).toEqual([
-    { label: '重定向', href: '/old-guide' },
-    { label: '公共文件', href: '/manual.pdf' },
+    { label: '重定向', href: '/docs/old-guide' },
+    { label: '公共文件', href: '/docs/manual.pdf' },
+    { label: 'GitHub', href: '//github.com/phyllojs/phyllo' },
+    { label: '安装', href: '#install' },
   ]);
 
   expect(() =>
@@ -474,6 +488,24 @@ test('布局校验', () => {
   });
 
   expect(data.layout).toBe(false);
+});
+
+test('首页资源与链接', () => {
+  const home = contentPage('/', 'Home', {
+    logo: '/logo.svg',
+    links: [{ icon: 'rss', href: '/feed.xml' }],
+    hero: {
+      image: { src: '/preview.png', alt: '预览' },
+      actions: [{ label: '开始', href: '/guide' }],
+    },
+  });
+  const data = resolveDocs({ site: SITE, page: home, pages: [home] });
+
+  expect(data.site.logo).toBe('/docs/logo.svg');
+  expect(data.site.links).toEqual([{ icon: 'rss', href: '/docs/feed.xml' }]);
+  expect(data.hero?.image?.src).toBe('/docs/preview.png');
+  expect(data.hero?.actions).toEqual([{ label: '开始', href: '/docs/guide' }]);
+  expect(data.frontmatter.hero?.image?.src).toBe('/preview.png');
 });
 
 test('首页配置结构校验', () => {

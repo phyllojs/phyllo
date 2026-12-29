@@ -5,7 +5,7 @@ import type { Root } from 'hast';
 import { resolveConfig } from '../src/config';
 import type { Project } from '../src/config/project';
 import { compileContent } from '../src/content/compile';
-import { contentPaths, pageUrl } from '../src/content/paths';
+import { contentPaths, pagePath } from '../src/content/paths';
 import { createTypeSource } from '../src/content/types';
 
 const project: Project = {
@@ -23,17 +23,17 @@ const project: Project = {
 };
 
 test('页面路由映射', () => {
-  expect(pageUrl('index.mdx')).toBe('/');
-  expect(pageUrl('guide/index.md')).toBe('/guide');
-  expect(pageUrl('guide/setup.mdx')).toBe('/guide/setup');
+  expect(pagePath('index.mdx')).toBe('/');
+  expect(pagePath('guide/index.md')).toBe('/guide');
+  expect(pagePath('guide/setup.mdx')).toBe('/guide/setup');
 
-  expect(pageUrl('中文/文章.mdx')).toBe(
+  expect(pagePath('中文/文章.mdx')).toBe(
     `/${encodeURIComponent('中文')}/${encodeURIComponent('文章')}`,
   );
 });
 
 test('保留前缀报错', () => {
-  expect(() => pageUrl('_phyllo/a.mdx')).toThrow(
+  expect(() => pagePath('_phyllo/a.mdx')).toThrow(
     'The /_phyllo/ route is reserved for build resources.',
   );
 });
@@ -46,7 +46,7 @@ test('标题与内容状态', async () => {
   );
 
   expect(heading.page).toMatchObject({
-    url: '/example',
+    path: '/example',
     title: 'Hello',
     hasContent: true,
   });
@@ -58,7 +58,7 @@ test('标题与内容状态', async () => {
   );
 
   expect(index.page).toMatchObject({
-    url: '/',
+    path: '/',
     title: 'Site title',
     hasContent: true,
   });
@@ -66,7 +66,7 @@ test('标题与内容状态', async () => {
   const empty = await compileContent(project, '/site/content/empty.mdx', '');
 
   expect(empty.page).toMatchObject({
-    url: '/empty',
+    path: '/empty',
     title: 'empty',
     hasContent: false,
   });
@@ -215,7 +215,7 @@ test.each(['md', 'mdx'])('子路径链接（%s）', async format => {
     byFile,
   );
 
-  expect(page.url).toBe('/');
+  expect(page.path).toBe('/');
   expect(code).toContain('"/docs/docs/guide?lang=en#install"');
   expect(code).toContain('"/docs/logo.svg"');
   expect(code).toContain('"//cdn.example.com/"');
@@ -578,13 +578,16 @@ test.each(['md', 'mdx'])('搜索索引收录 HTML 正文（%s）', async format 
 });
 
 test('文章顺序与地址排序', () => {
-  const { byFile, urls } = contentPaths(['guide-start.md', 'guide/index.mdx']);
+  const { byFile, routes } = contentPaths([
+    'guide-start.md',
+    'guide/index.mdx',
+  ]);
 
   expect([...byFile]).toEqual([
     ['guide-start.md', '/guide-start'],
     ['guide/index.mdx', '/guide'],
   ]);
-  expect([...urls]).toEqual(['/guide', '/guide-start']);
+  expect([...routes]).toEqual(['/guide', '/guide-start']);
 });
 
 test('重复页面地址', () => {

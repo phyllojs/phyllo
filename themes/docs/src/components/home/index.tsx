@@ -1,4 +1,4 @@
-import { useFrontmatter, withBase } from 'phyllo';
+import { useFrontmatter } from 'phyllo';
 import { Children, type PropsWithChildren } from 'react';
 
 import { type DocsFrontmatter } from '../../hooks/docs-data';
@@ -11,8 +11,7 @@ import './style.css';
  * 首页 Hero 区块，内容来自首页 frontmatter，缺省回退到站点信息。
  */
 export function Hero({ children }: PropsWithChildren) {
-  const { site, frontmatter, text, firstPage } = useDocs();
-  const hero = frontmatter.hero;
+  const { site, hero, text, firstPage } = useDocs();
   const title = hero?.title ?? site.title ?? text.docs;
   const description = hero?.description ?? site.description;
   const actions =
@@ -22,9 +21,7 @@ export function Hero({ children }: PropsWithChildren) {
   const image = hero?.image;
   const visual = content.length
     ? content
-    : image && (
-        <img src={withBase(site.base, image.src)} alt={image.alt} width={320} />
-      );
+    : image && <img src={image.src} alt={image.alt} width={320} />;
 
   return (
     <section className="docs-hero">
@@ -34,11 +31,7 @@ export function Hero({ children }: PropsWithChildren) {
         {actions.length > 0 && (
           <div className="hero-actions">
             {actions.map((action, index) => (
-              <a
-                className="hero-link"
-                href={withBase(site.base, action.href)}
-                key={index}
-              >
+              <a className="hero-link" href={action.href} key={index}>
                 {action.label}
                 <Icon name="arrow" />
               </a>

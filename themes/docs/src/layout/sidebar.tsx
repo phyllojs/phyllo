@@ -1,4 +1,3 @@
-import { withBase } from 'phyllo';
 import { useId } from 'react';
 
 import { Icon } from '../components/icon';
@@ -10,12 +9,12 @@ import { useDocs } from '../hooks/use-docs';
  * 渲染侧边栏条目，嵌套分组递归展开。
  */
 function SidebarItems({ items }: { items: SidebarEntry[] }) {
-  const { site, page } = useDocs();
+  const { page } = useDocs();
 
   return (
     <ul>
       {items.map((entry, index) => (
-        <li key={'href' in entry ? entry.href : index}>
+        <li key={'path' in entry ? entry.path : index}>
           {'items' in entry ? (
             <>
               <span className="sidebar-label">{entry.label}</span>
@@ -23,8 +22,8 @@ function SidebarItems({ items }: { items: SidebarEntry[] }) {
             </>
           ) : (
             <a
-              href={withBase(site.base, entry.href)}
-              aria-current={entry.href === page.url ? 'page' : undefined}
+              href={entry.href}
+              aria-current={entry.path === page.path ? 'page' : undefined}
             >
               {entry.label}
             </a>

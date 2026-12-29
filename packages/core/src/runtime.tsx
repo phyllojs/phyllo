@@ -10,11 +10,11 @@ import { renderToString } from 'react-dom/server';
  * @throws 页面锚点重复或主题未按约定输出头部资源时抛出错误。
  */
 export function createRenderer(app: SiteApp) {
-  return async (url: string, resources: Resources) => {
-    const tree = await app(url, resources);
+  return async (path: string, resources: Resources) => {
+    const tree = await app(path, resources);
 
     if (!tree) {
-      throw new Error(`Cannot render unknown page: ${url}`);
+      throw new Error(`Cannot render unknown page: ${path}`);
     }
     const output = renderToString(tree);
     const head = { required: false, included: false };
@@ -55,7 +55,7 @@ export function createRenderer(app: SiteApp) {
           }
 
           if (anchors.has(id)) {
-            throw new Error(`Duplicate anchor #${id} in ${url}`);
+            throw new Error(`Duplicate anchor #${id} in ${path}`);
           }
           anchors.add(id);
         },
@@ -69,7 +69,7 @@ export function createRenderer(app: SiteApp) {
     }
     const prefix = head.included
       ? ''
-      : renderToString(<ResourceTags resources={resources} url={url} />);
+      : renderToString(<ResourceTags resources={resources} path={path} />);
 
     return '<!doctype html>\n' + prefix + output;
   };

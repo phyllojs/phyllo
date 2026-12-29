@@ -210,8 +210,8 @@ export async function createBuild(
   options.onSources?.({ project, directories, staticDirectories, themeRoot });
 
   const paths = contentPaths(contentFiles);
-  const redirects = resolveRedirects(project.config.redirects, paths.urls);
-  const table = resolveRoutes(paths.urls, redirects.keys());
+  const redirects = resolveRedirects(project.config.redirects, paths.routes);
+  const table = resolveRoutes(paths.routes, redirects.keys());
   const staticFiles = await collectStaticFiles(staticDirectories, table);
   const files = new Map<string, Blob | string>();
   const devInputs: ContentLoader['devInputs'] = development
@@ -312,8 +312,8 @@ export async function createBuild(
       head: project.config.head,
     };
 
-    for (const [url, filename] of table.routes) {
-      const destination = redirects.get(url);
+    for (const [path, filename] of table.routes) {
+      const destination = redirects.get(path);
 
       if (destination !== undefined) {
         files.set(
@@ -323,7 +323,7 @@ export async function createBuild(
 
         continue;
       }
-      files.set(filename, await render(url, resources));
+      files.set(filename, await render(path, resources));
     }
   }
 

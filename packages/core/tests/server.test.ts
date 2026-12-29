@@ -46,8 +46,8 @@ test('子路径预览', () => {
       status: 302,
     });
   }
-  expect(request('/docs/')).toEqual({ type: 'page', url: '/' });
-  expect(request('/docs/page')).toEqual({ type: 'page', url: '/page' });
+  expect(request('/docs/')).toEqual({ type: 'page', path: '/' });
+  expect(request('/docs/page')).toEqual({ type: 'page', path: '/page' });
   expect(request('/docs/logo.svg')).toEqual({
     type: 'static',
     source: '/site/public/logo.svg',
@@ -78,7 +78,7 @@ test('编码地址与输出文件', () => {
 
   expect(resolveRequest('/a%20b', encoded)).toEqual({
     type: 'page',
-    url: '/a%20b',
+    path: '/a%20b',
   });
 
   for (const alias of ['/a%20b/', '/a%20b.html']) {
@@ -105,7 +105,7 @@ test('编码地址与输出文件', () => {
 test('页面与静态文件', () => {
   expect(resolveRequest('/page', state)).toEqual({
     type: 'page',
-    url: '/page',
+    path: '/page',
   });
 
   expect(resolveRequest('/logo.svg', state)).toEqual({

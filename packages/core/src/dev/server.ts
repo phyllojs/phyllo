@@ -199,7 +199,7 @@ type DevRequestState = Pick<
  */
 type DevRequestTarget =
   | { type: 'redirect'; destination: string; status: 302 | 308 }
-  | { type: 'page'; url: string }
+  | { type: 'page'; path: string }
   | { type: 'file'; content: Blob }
   | { type: 'static'; source: string }
   | { type: 'missing' };
@@ -227,9 +227,9 @@ export function resolveRequest(
     }
     return { type: 'missing' };
   }
-  const url = pathname.slice(base.length - 1);
-  const redirect = state.redirects.get(url);
-  const destination = redirect ?? state.aliases.get(url);
+  const path = pathname.slice(base.length - 1);
+  const redirect = state.redirects.get(path);
+  const destination = redirect ?? state.aliases.get(path);
 
   if (destination !== undefined) {
     return {
@@ -239,15 +239,15 @@ export function resolveRequest(
     };
   }
 
-  if (state.routes.has(url)) {
-    return { type: 'page', url };
+  if (state.routes.has(path)) {
+    return { type: 'page', path };
   }
-  const path = decodePath(url);
+  const decoded = decodePath(path);
 
-  if (path === undefined) {
+  if (decoded === undefined) {
     return { type: 'missing' };
   }
-  const name = path.slice(1);
+  const name = decoded.slice(1);
   const content = state.files.get(name);
 
   if (content !== undefined) {
@@ -541,10 +541,10 @@ async function startServer(options: DevOptions) {
    * 渲染单个页面：先取回 Bun 处理后的 HTML，再交给主题渲染。
    *
    * @param build - 当前站点构建结果。
-   * @param url - 页面地址。
+   * @param path - 站内路径。
    * @returns 页面响应。
    */
-  async function renderPage(build: SiteBuild, url: string): Promise<Response> {
+  async function renderPage(build: SiteBuild, path: string): Promise<Response> {
     /*
      * Bun 没有公开开发服务器处理后的 HTML（HTMLBundle.index 只是源文件路径），
      * 只能通过内部请求拿到带 HMR 脚本和资源哈希的页面。
@@ -599,7 +599,7 @@ async function startServer(options: DevOptions) {
     };
 
     try {
-      const html = await build.render(url, {
+      const html = await build.render(path, {
         styles: [],
         scripts: [],
         head: [...head.styles, ...build.project.config.head, ...head.scripts],
@@ -652,7 +652,7 @@ async function startServer(options: DevOptions) {
     }
 
     if (target.type === 'page') {
-      return renderPage(build, target.url);
+      return renderPage(build, target.path);
     }
 
     // 请求可能先于删除事件到达，避免把已失效的路径交给 Bun。

@@ -4,12 +4,8 @@ import { compile } from '@mdx-js/mdx';
 import { file, YAML } from 'bun';
 import type { Element, Nodes, Root as HastRoot } from 'hast';
 import type { Root as MdastRoot } from 'mdast';
-import {
-  type ContentPage,
-  type Frontmatter,
-  type SearchDocument,
-  withBase,
-} from 'phyllo';
+import { type Frontmatter, type SearchDocument, withBase } from 'phyllo';
+import type { PageSource } from 'phyllo/render';
 import rehypeRaw from 'rehype-raw';
 import remarkFrontmatter from 'remark-frontmatter';
 import remarkGfm from 'remark-gfm';
@@ -21,7 +17,7 @@ import { resolvePath } from '../utils/fs';
 import { isWithin, mediaPath } from '../utils/path';
 import { analyzeDocument } from './document';
 import { rehypeHighlight } from './highlight';
-import { pageUrl } from './paths';
+import { pagePath } from './paths';
 
 /**
  * 解码内容链接中的路径。
@@ -58,7 +54,7 @@ function* contentLinks(node: Nodes): Iterable<Element> {
  */
 export interface CompiledContent {
   /** 页面信息。 */
-  page: ContentPage;
+  page: PageSource;
   /** 编译后的 ESM 代码。 */
   code: string;
   /** 按源文件路径记录引用的附件，供发布和开发监听共用。 */
@@ -163,7 +159,7 @@ export function createCompiler(
 }
 
 /** 文章移走后，原地址仍可由显式重定向提供。 */
-function linkUrl(
+function linkPath(
   target: string,
   byFile: ReadonlyMap<string, string>,
   redirects: Record<string, string>,
@@ -173,9 +169,9 @@ function linkUrl(
   if (page !== undefined) {
     return page;
   }
-  const url = pageUrl(target);
+  const path = pagePath(target);
 
-  return Object.hasOwn(redirects, url) ? url : undefined;
+  return Object.hasOwn(redirects, path) ? path : undefined;
 }
 
 /** 文章链接只检查目标是否仍有效，资源文件还需要检查实际位置和内容。 */
@@ -185,7 +181,7 @@ async function dependenciesChanged(
   { links, result }: CachedContent,
 ) {
   for (const target of links) {
-    if (linkUrl(target, byFile, project.config.redirects) === undefined) {
+    if (linkPath(target, byFile, project.config.redirects) === undefined) {
       return true;
     }
   }
@@ -226,7 +222,8 @@ export async function compileContent(
   const { content, config } = project;
   const filePath = relative(content, filename).split(sep).join('/');
   // 隐藏片段和主题中的 MDX 可以单独编译，不会加入页面索引。
-  const url = byFile.get(filePath) ?? pageUrl(filePath);
+  const path = byFile.get(filePath) ?? pagePath(filePath);
+  const url = withBase(config.base, path);
   const format = extname(filename) === '.md' ? 'md' : 'mdx';
   const assets: CompiledContent['assets'] = new Map();
   const analysis: ContentAnalysis = {
@@ -304,9 +301,9 @@ export async function compileContent(
         continue;
       }
       const split = link.search(/[?#]/);
-      const path = split < 0 ? link : link.slice(0, split);
+      const pathname = split < 0 ? link : link.slice(0, split);
       const suffix = split < 0 ? '' : link.slice(split);
-      const decoded = decodeLink(path);
+      const decoded = decodeLink(pathname);
 
       if (decoded === undefined) {
         throw new Error(`Invalid content link: ${filePath}: ${link}`);
@@ -321,7 +318,7 @@ export async function compileContent(
 
       if (/\.mdx?$/.test(source)) {
         const target = relative(content, source).split(sep).join('/');
-        const href = linkUrl(target, byFile, config.redirects);
+        const href = linkPath(target, byFile, config.redirects);
 
         if (href === undefined) {
           throw new Error(`Cannot find page: ${filePath}: ${link}`);
@@ -392,8 +389,8 @@ export async function compileContent(
   const title =
     frontmatter.title ??
     (heading || (name === 'index' ? (config.title ?? name) : name));
-  const page: ContentPage = {
-    url,
+  const page: PageSource = {
+    path,
     filePath,
     title,
     description: frontmatter.description,
@@ -420,7 +417,7 @@ export async function compileContent(
   const search =
     config.search && hasContent
       ? sections.map(section => ({
-          url: withBase(config.base, section.url),
+          url: section.url,
           heading: section.heading,
           title,
           directory,

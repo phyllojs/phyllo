@@ -23,12 +23,12 @@ export async function startClient(app: SiteApp) {
   }
   const initial = JSON.parse(
     document.querySelector('script[data-phyllo-resources]')!.textContent!,
-  ) as Resources & { url: string };
-  const tree = await app(initial.url, initial);
+  ) as Resources & { path: string };
+  const tree = await app(initial.path, initial);
 
   if (!tree) {
     if (!import.meta.hot) {
-      throw new Error(`Cannot hydrate unknown page: ${initial.url}`);
+      throw new Error(`Cannot hydrate unknown page: ${initial.path}`);
     }
 
     // 等索引确认当前页面已删除，再请求新的响应。

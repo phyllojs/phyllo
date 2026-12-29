@@ -8,7 +8,7 @@ export function HeadResources({ children }: PropsWithChildren) {
   const { page, resources } = useRenderContext();
 
   return (
-    <ResourceTags resources={resources} url={page.url}>
+    <ResourceTags resources={resources} path={page.path}>
       {children}
     </ResourceTags>
   );
@@ -17,11 +17,11 @@ export function HeadResources({ children }: PropsWithChildren) {
 /** 主题未输出 head 时，服务端也可以独立渲染相同的资源标签。 */
 export function ResourceTags({
   resources,
-  url,
+  path,
   children,
-}: PropsWithChildren<{ resources: Resources; url: string }>) {
+}: PropsWithChildren<{ resources: Resources; path: string }>) {
   const { head, styles, scripts } = resources;
-  const json = JSON.stringify({ ...resources, url }).replace(/</g, '\\u003c');
+  const json = JSON.stringify({ ...resources, path }).replace(/</g, '\\u003c');
 
   return (
     <>

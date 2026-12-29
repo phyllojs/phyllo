@@ -48,7 +48,7 @@ export function useOutline(content: ReactNode) {
     for (const { id } of document.querySelectorAll('[id]:not(head *)')) {
       if (import.meta.hot && id && used.has(id)) {
         setHeadings([]);
-        reportError(new Error(`Duplicate anchor #${id} in ${page.url}`));
+        reportError(new Error(`Duplicate anchor #${id} in ${page.path}`));
 
         return;
       }
@@ -156,7 +156,7 @@ export function useOutline(content: ReactNode) {
       window.removeEventListener('scroll', schedule);
       window.removeEventListener('resize', schedule);
     };
-  }, [content, page.url, layout, text.anchor]);
+  }, [content, page.path, layout, text.anchor]);
 
   return layout === 'doc' && headings.length
     ? { title: text.contents, headings, activeHeading }
