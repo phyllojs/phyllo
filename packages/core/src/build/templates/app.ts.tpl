@@ -5,7 +5,7 @@ import Layout from __THEME__;
 const context = JSON.parse(__CONTEXT__) as AppContext;
 
 const loaders = import.meta.glob<ComponentType>(__PATHS__, {
-  base: __BASE__,
+  base: __CONTENT__,
   exhaustive: true,
   import: 'default',
 });

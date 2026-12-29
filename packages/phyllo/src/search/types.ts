@@ -14,7 +14,7 @@ export interface SearchOptions {
  * 一条本地搜索结果。
  */
 export interface SearchResult {
-  /** 文档地址，包含章节锚点。 */
+  /** 可直接用于链接的地址，包含部署路径和章节锚点。 */
   url: string;
   /** 页面名称。 */
   title: string;
@@ -30,7 +30,7 @@ export interface SearchResult {
  * 本地搜索索引文档。
  */
 export interface SearchDocument {
-  /** 文档地址，包含章节锚点。 */
+  /** 可直接用于链接的地址，包含部署路径和章节锚点。 */
   url: string;
   /** 内容目录，从源文件相对路径得到，例如 zh/guide 或空串。 */
   directory: string;

@@ -7,6 +7,7 @@ import {
   usePage,
   usePages,
   useSite,
+  withBase,
 } from 'phyllo';
 import { createApp } from 'phyllo/render';
 import type { PropsWithChildren } from 'react';
@@ -22,7 +23,7 @@ const PAGE: ContentPage = {
   hasContent: true,
 };
 const APP = {
-  site: { title: 'Example' },
+  site: { base: '/', title: 'Example' },
   pages: [PAGE],
   loaders: { './page.mdx': async () => Page },
 };
@@ -131,7 +132,11 @@ test('并发渲染隔离站点与页面', async () => {
     const page = usePage();
     const pages = usePages();
 
-    return <p>{[site.title, page.url, pages.length].join(' ')}</p>;
+    return (
+      <p>
+        {[site.title, withBase(site.base, page.url), pages.length].join(' ')}
+      </p>
+    );
   }
 
   const options = {
@@ -143,7 +148,7 @@ test('并发渲染隔离站点与页面', async () => {
   const second = createRenderer(
     createApp({
       ...options,
-      site: { title: 'Guide' },
+      site: { base: '/docs/', title: 'Guide' },
       pages: [PAGE, { ...PAGE, url: '/guide', filePath: 'guide.mdx' }],
       loaders: { ...APP.loaders, './guide.mdx': async () => Article },
     }),
@@ -155,7 +160,7 @@ test('并发渲染隔离站点与页面', async () => {
   ]);
 
   expect(page).toContain('<p>Example /page 1</p>');
-  expect(guide).toContain('<p>Guide /guide 2</p>');
+  expect(guide).toContain('<p>Guide /docs/guide 2</p>');
 });
 
 test('未知页面', async () => {

@@ -4,6 +4,8 @@ import type { ContentPage, PageData } from 'phyllo';
 
 import { type DocsFrontmatter, resolveDocs } from '../src/hooks/docs-data';
 
+const SITE = { base: '/' };
+
 /**
  * 构造内容页面。
  */
@@ -30,7 +32,7 @@ function currentPage(url: string, frontmatter: DocsFrontmatter = {}): PageData {
 
 test('默认布局与界面文案', () => {
   const data = resolveDocs({
-    site: { title: 'Site' },
+    site: { ...SITE, title: 'Site' },
     page: currentPage('/'),
     pages: [contentPage('/', 'Home')],
   });
@@ -44,7 +46,7 @@ test('默认布局与界面文案', () => {
   expect(data.breadcrumbs).toEqual([]);
 
   const article = resolveDocs({
-    site: { title: 'Site', lang: 'zh-CN' },
+    site: { ...SITE, title: 'Site', lang: 'zh-CN' },
     page: currentPage('/guide'),
     pages: [contentPage('/', 'Home'), contentPage('/guide', 'Guide')],
   });
@@ -67,14 +69,14 @@ test('语言范围解析', () => {
     contentPage('/zh/guide', '指南'),
     contentPage('/en/guide', 'Guide'),
   ];
-  const home = resolveDocs({ site: {}, page: currentPage('/zh'), pages });
+  const home = resolveDocs({ site: SITE, page: currentPage('/zh'), pages });
 
   expect(home.languages.find(item => item.lang === 'en')).toMatchObject({
     url: undefined,
   });
 
   const data = resolveDocs({
-    site: { title: 'Site' },
+    site: { base: '/docs/', title: 'Site' },
     page: currentPage('/zh/guide'),
     pages,
   });
@@ -96,7 +98,7 @@ test('语言范围解析', () => {
   });
 
   const english = resolveDocs({
-    site: {},
+    site: SITE,
     page: currentPage('/en/guide'),
     pages,
   });
@@ -121,7 +123,7 @@ test('语言范围不能嵌套，与配置顺序无关', () => {
   ]) {
     expect(() =>
       resolveDocs({
-        site: {},
+        site: SITE,
         page: currentPage('/docs/zh/guide'),
         pages: [contentPage('/', 'Home', { locales })],
       }),
@@ -131,7 +133,7 @@ test('语言范围不能嵌套，与配置顺序无关', () => {
 
 test('语言范围按完整路径段匹配', () => {
   const data = resolveDocs({
-    site: {},
+    site: SITE,
     page: currentPage('/docs/zhongwen/guide'),
     pages: [
       contentPage('/', 'Home', {
@@ -151,7 +153,7 @@ test('语言范围按完整路径段匹配', () => {
 test('语言范围校验', () => {
   expect(() =>
     resolveDocs({
-      site: {},
+      site: SITE,
       page: currentPage('/'),
       pages: [
         contentPage('/', 'Home', {
@@ -163,7 +165,7 @@ test('语言范围校验', () => {
 
   expect(() =>
     resolveDocs({
-      site: {},
+      site: SITE,
       page: currentPage('/'),
       pages: [
         contentPage('/', 'Home', {
@@ -175,7 +177,7 @@ test('语言范围校验', () => {
 
   expect(() =>
     resolveDocs({
-      site: {},
+      site: SITE,
       page: currentPage('/'),
       pages: [
         contentPage('/', 'Home', {
@@ -198,7 +200,7 @@ test('多语言首页覆盖根导航配置', () => {
     contentPage('/zh', '概览', { nav: [{ label: '本地', href: '/zh' }] }),
   ];
   const data = resolveDocs({
-    site: {},
+    site: SITE,
     page: currentPage('/zh'),
     pages,
   });
@@ -207,7 +209,7 @@ test('多语言首页覆盖根导航配置', () => {
   expect(data.layout).toBe('home');
   expect(data.site.nav).toEqual([{ label: '本地', href: '/zh' }]);
 
-  const root = resolveDocs({ site: {}, page: currentPage('/'), pages });
+  const root = resolveDocs({ site: SITE, page: currentPage('/'), pages });
 
   expect(root.nav).toEqual([{ label: 'Root', href: '/zh' }]);
   expect(data.nav).toEqual([{ label: '本地', href: '/zh' }]);
@@ -220,7 +222,7 @@ test('语言首页地址冲突', () => {
   const article = { ...contentPage('/en', 'English'), filePath: 'en.mdx' };
 
   expect(() =>
-    resolveDocs({ site: {}, page: root, pages: [root, article] }),
+    resolveDocs({ site: SITE, page: root, pages: [root, article] }),
   ).toThrow(
     'Locale /en/ conflicts with en.mdx. Use en/index.mdx for the locale home page.',
   );
@@ -232,7 +234,7 @@ test('多语言首页导航空值处理', () => {
     nav: [{ label: 'Root', href: '/zh' }],
   };
   const inherit = resolveDocs({
-    site: {},
+    site: SITE,
     page: currentPage('/zh'),
     pages: [contentPage('/', 'Home', root), contentPage('/zh', '概览')],
   });
@@ -240,7 +242,7 @@ test('多语言首页导航空值处理', () => {
   expect(inherit.site.nav).toEqual([{ label: 'Root', href: '/zh' }]);
 
   const cleared = resolveDocs({
-    site: {},
+    site: SITE,
     page: currentPage('/zh'),
     pages: [
       contentPage('/', 'Home', root),
@@ -252,7 +254,7 @@ test('多语言首页导航空值处理', () => {
 
   expect(() =>
     resolveDocs({
-      site: {},
+      site: SITE,
       page: currentPage('/zh'),
       pages: [
         contentPage('/', 'Home', root),
@@ -287,7 +289,7 @@ test('导航与面包屑', () => {
     contentPage('/zh/guide/install', '安装'),
   ];
   const data = resolveDocs({
-    site: {},
+    site: SITE,
     page: currentPage('/zh/guide/install'),
     pages,
   });
@@ -314,7 +316,7 @@ test('导航与面包屑', () => {
   });
 
   const first = resolveDocs({
-    site: {},
+    site: SITE,
     page: currentPage('/zh/guide'),
     pages,
   });
@@ -340,7 +342,7 @@ test('首页按所属章节显示侧栏', () => {
     ],
   });
   const data = resolveDocs({
-    site: {},
+    site: SITE,
     page: home,
     pages: [
       home,
@@ -369,7 +371,7 @@ test('侧栏跟随文章标题更新', () => {
 
   for (const title of ['安装', '安装与配置']) {
     const page = contentPage('/install', title);
-    const data = resolveDocs({ site: {}, page, pages: [home, page] });
+    const data = resolveDocs({ site: SITE, page, pages: [home, page] });
     const [section] = data.sections;
 
     expect(section?.items).toMatchObject([{ href: '/install', label: title }]);
@@ -406,7 +408,7 @@ test('导航校验', () => {
   for (const [root, message] of cases) {
     expect(() =>
       resolveDocs({
-        site: {},
+        site: SITE,
         page: currentPage('/guide'),
         pages: [contentPage('/', 'Home', root), contentPage('/guide', 'Guide')],
       }),
@@ -415,7 +417,7 @@ test('导航校验', () => {
 
   // 重定向与公共文件不在内容页面集合中，导航链接只校验地址形式。
   const linked = resolveDocs({
-    site: {},
+    site: SITE,
     page: currentPage('/guide'),
     pages: [
       contentPage('/', 'Home', {
@@ -435,7 +437,7 @@ test('导航校验', () => {
 
   expect(() =>
     resolveDocs({
-      site: {},
+      site: SITE,
       page: currentPage('/guide'),
       pages: [
         contentPage('/', 'Home', {
@@ -459,14 +461,14 @@ test('导航校验', () => {
 test('布局校验', () => {
   expect(() =>
     resolveDocs({
-      site: {},
+      site: SITE,
       page: currentPage('/guide', { layout: 'blog' as never }),
       pages: [contentPage('/', 'Home'), contentPage('/guide', 'Guide')],
     }),
   ).toThrow('Invalid layout for /guide: blog');
 
   const data = resolveDocs({
-    site: {},
+    site: SITE,
     page: currentPage('/guide', { layout: false }),
     pages: [contentPage('/', 'Home'), contentPage('/guide', 'Guide')],
   });
@@ -477,7 +479,7 @@ test('布局校验', () => {
 test('首页配置结构校验', () => {
   const resolve = (frontmatter: DocsFrontmatter) =>
     resolveDocs({
-      site: {},
+      site: SITE,
       page: currentPage('/', frontmatter),
       pages: [contentPage('/', 'Home')],
     });
@@ -539,7 +541,7 @@ test('首页配置结构校验', () => {
 
 test('搜索配置', () => {
   const local = resolveDocs({
-    site: { search: true },
+    site: { ...SITE, search: true },
     page: currentPage('/guide'),
     pages: [contentPage('/', 'Home'), contentPage('/guide', 'Guide')],
   });
@@ -548,7 +550,7 @@ test('搜索配置', () => {
 
   expect(() =>
     resolveDocs({
-      site: {},
+      site: SITE,
       page: currentPage('/guide'),
       pages: [
         contentPage('/', 'Home', { search: { provider: 'local' } }),
@@ -558,7 +560,7 @@ test('搜索配置', () => {
   ).toThrow('Local search requires search: true in phyllo.config.ts.');
 
   const algolia = resolveDocs({
-    site: {},
+    site: SITE,
     page: currentPage('/guide'),
     pages: [
       contentPage('/', 'Home', {
@@ -575,7 +577,7 @@ test('搜索配置', () => {
 
   expect(() =>
     resolveDocs({
-      site: {},
+      site: SITE,
       page: currentPage('/guide'),
       pages: [
         contentPage('/', 'Home', {
@@ -593,7 +595,7 @@ test('搜索配置', () => {
 
   expect(() =>
     resolveDocs({
-      site: {},
+      site: SITE,
       page: currentPage('/guide'),
       pages: [
         contentPage('/', 'Home', {
@@ -605,7 +607,7 @@ test('搜索配置', () => {
   ).toThrow('search.provider must be local or algolia.');
 
   const disabled = resolveDocs({
-    site: { search: true },
+    site: { ...SITE, search: true },
     page: currentPage('/guide'),
     pages: [
       contentPage('/', 'Home', { search: false }),
@@ -619,7 +621,7 @@ test('搜索配置', () => {
 test('站点标识与链接校验', () => {
   expect(() =>
     resolveDocs({
-      site: {},
+      site: SITE,
       page: currentPage('/guide'),
       pages: [contentPage('/', 'Home', { logo: '  ' })],
     }),
@@ -627,7 +629,7 @@ test('站点标识与链接校验', () => {
 
   expect(() =>
     resolveDocs({
-      site: {},
+      site: SITE,
       page: currentPage('/guide'),
       pages: [
         contentPage('/', 'Home', {
@@ -640,7 +642,7 @@ test('站点标识与链接校验', () => {
 
   expect(() =>
     resolveDocs({
-      site: {},
+      site: SITE,
       page: currentPage('/guide'),
       pages: [
         contentPage('/', 'Home', {

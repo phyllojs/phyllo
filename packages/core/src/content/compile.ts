@@ -4,7 +4,12 @@ import { compile } from '@mdx-js/mdx';
 import { file, YAML } from 'bun';
 import type { Element, Nodes, Root as HastRoot } from 'hast';
 import type { Root as MdastRoot } from 'mdast';
-import type { ContentPage, Frontmatter, SearchDocument } from 'phyllo';
+import {
+  type ContentPage,
+  type Frontmatter,
+  type SearchDocument,
+  withBase,
+} from 'phyllo';
 import rehypeRaw from 'rehype-raw';
 import remarkFrontmatter from 'remark-frontmatter';
 import remarkGfm from 'remark-gfm';
@@ -90,6 +95,7 @@ export function canReuseContent(previous: Project, project: Project) {
   return (
     previous.content === project.content &&
     previous.outdir === project.outdir &&
+    before.base === config.base &&
     before.title === config.title &&
     before.search === config.search &&
     before.markdown.highlight === config.markdown.highlight &&
@@ -290,7 +296,11 @@ export async function compileContent(
       const key = tagName === 'a' ? 'href' : 'src';
       const link = properties[key];
 
-      if (!link || /^(?:[a-z][a-z\d+.-]*:|[/#?])/i.test(link)) {
+      if (!link || /^(?:[a-z][a-z\d+.-]*:|[#?])/i.test(link)) {
+        continue;
+      }
+      if (link.startsWith('/')) {
+        properties[key] = withBase(config.base, link);
         continue;
       }
       const split = link.search(/[?#]/);
@@ -317,9 +327,11 @@ export async function compileContent(
           throw new Error(`Cannot find page: ${filePath}: ${link}`);
         }
         dev?.links.add(target);
-        properties[key] = href + suffix;
+        properties[key] = withBase(config.base, href) + suffix;
       } else {
-        properties[key] = fileUrl(await collectAsset(source, link)) + suffix;
+        const target = await collectAsset(source, link);
+
+        properties[key] = withBase(config.base, fileUrl(target)) + suffix;
       }
     }
   }
@@ -408,7 +420,8 @@ export async function compileContent(
   const search =
     config.search && hasContent
       ? sections.map(section => ({
-          ...section,
+          url: withBase(config.base, section.url),
+          heading: section.heading,
           title,
           directory,
           text:

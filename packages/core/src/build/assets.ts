@@ -10,7 +10,6 @@ import {
 
 import { assertInputOutsideOutdir } from '../config/project';
 import type { ContentLoader } from '../content';
-import { fileUrl } from '../routing/routes';
 import { mediaPath } from '../utils/path';
 
 type AssetLoader = Pick<ContentLoader, 'project' | 'files'>;
@@ -64,7 +63,7 @@ export async function assetModule(
 
   files.set(target, new Blob([bytes], { type: asset.type }));
 
-  return `export default ${JSON.stringify(fileUrl(target))};`;
+  return `export default ${JSON.stringify(project.config.base + target)};`;
 }
 
 /** 开发时保留显式导入的值，普通样式仍由 Bun 热更新。 */

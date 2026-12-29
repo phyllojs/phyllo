@@ -45,9 +45,9 @@ export async function writeEntries(
   { pages, entries, searchUrl }: ContentIndex,
   entryDir: string,
 ) {
-  const { title, description, lang, theme, redirects } = config;
+  const { base, title, description, lang, theme, redirects } = config;
   const context: AppContext = {
-    site: { title, description, lang, search: !!searchUrl },
+    site: { base, title, description, lang, search: !!searchUrl },
     pages,
     home:
       !Object.hasOwn(redirects, '/') && !pages.some(page => page.url === '/')
@@ -70,7 +70,7 @@ export async function writeEntries(
   const app = fill(appTemplate, {
     THEME: quote(theme),
     CONTEXT: quote(JSON.stringify(context)),
-    BASE: quote(relative(entryDir, content).split(sep).join('/')),
+    CONTENT: quote(relative(entryDir, content).split(sep).join('/')),
     PATHS: quote(patterns),
   });
   const client = join(entryDir, 'client.ts');

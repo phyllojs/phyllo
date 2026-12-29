@@ -2,6 +2,8 @@
  * 站点级信息，来自 phyllo.config.ts。
  */
 export interface SiteData {
+  /** 站点部署路径，以 / 开头和结尾，默认为 /。 */
+  base: string;
   /** 站点名称。 */
   title?: string;
   /** 站点默认描述。 */
@@ -21,7 +23,7 @@ export type Frontmatter = Record<string, unknown>;
  * 当前渲染页面的信息。
  */
 export interface PageData {
-  /** 页面地址。 */
+  /** 站内页面地址，不含部署路径。 */
   url: string;
   /** 页面名称。 */
   title: string;

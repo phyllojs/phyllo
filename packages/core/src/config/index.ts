@@ -1,7 +1,7 @@
 import { isAbsolute } from 'node:path';
 
 import type { CompileOptions } from '@mdx-js/mdx';
-import type { HeadConfig, HeadTag, SiteData } from 'phyllo';
+import { type HeadConfig, type HeadTag, type SiteData, withBase } from 'phyllo';
 import validate from 'validate-npm-package-name';
 
 import { isNonRootPath } from '../routing/routes';
@@ -49,7 +49,7 @@ function invalid(name: string, expected: string): never {
 /**
  * 站点配置，来自 phyllo.config.ts。
  */
-export interface Config extends SiteData {
+export interface Config extends Partial<SiteData> {
   /** 主题包名，本地主题也通过工作区包安装。 */
   theme: string;
   /** 按配置顺序追加 head 标签，不与主题输出的标签合并或去重。 */
@@ -75,6 +75,16 @@ function validateConfig(value: unknown): asserts value is Config {
   if (!isObject(value)) {
     throw new Error(
       'phyllo.config.ts must export a configuration object by default.',
+    );
+  }
+
+  if (
+    value.base !== undefined &&
+    value.base !== '/' &&
+    (!isDirectoryPrefix(value.base) || value.base.startsWith('/_bun/'))
+  ) {
+    throw new Error(
+      'Invalid base. Use / or an encoded /directory/ prefix outside /_bun/ and /_phyllo/.',
     );
   }
 
@@ -138,11 +148,7 @@ function validateConfig(value: unknown): asserts value is Config {
   }
 
   for (const [prefix, directory] of Object.entries(value.static ?? {})) {
-    if (
-      !prefix.endsWith('/') ||
-      prefix.includes('*') ||
-      !isNonRootPath(prefix.slice(0, -1))
-    ) {
+    if (!isDirectoryPrefix(prefix)) {
       throw new Error(
         `Invalid static prefix: ${prefix}. Use an encoded /directory/ prefix.`,
       );
@@ -180,13 +186,25 @@ function validateConfig(value: unknown): asserts value is Config {
   }
 }
 
+/** 目录前缀与页面路径共用编码和保留地址规则。 */
+function isDirectoryPrefix(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.endsWith('/') &&
+    !value.includes('*') &&
+    isNonRootPath(value.slice(0, -1))
+  );
+}
+
 /** 补齐默认值并把 head 声明转换为渲染所需的标签。 */
 export function resolveConfig(value: unknown) {
   validateConfig(value);
+  const base = value.base ?? '/';
 
   return {
     ...value,
-    head: resolveHead(value.head),
+    base,
+    head: resolveHead(value.head, base),
     redirects: value.redirects ?? {},
     search: value.search ?? false,
     content: value.content ?? 'content',
@@ -207,10 +225,11 @@ export function resolveConfig(value: unknown) {
  * 属性名保持 React 的 JSX 写法，渲染端直接交给 React 处理。
  *
  * @param head - head 声明，省略时返回空数组。
+ * @param base - 站点部署路径。
  * @returns 按声明顺序排列的标签数组。
  * @throws 标签名、结构、属性值或内联内容不合法时抛出错误。
  */
-export function resolveHead(head: unknown): HeadTag[] {
+export function resolveHead(head: unknown, base = '/'): HeadTag[] {
   if (head === undefined) {
     return [];
   }
@@ -239,7 +258,7 @@ export function resolveHead(head: unknown): HeadTag[] {
       if (!isObject(declaration)) {
         throw new Error(`head.${name} entries must be objects.`);
       }
-      tags.push(resolveHeadTag(name, declaration));
+      tags.push(resolveHeadTag(name, declaration, base));
     }
   }
   return tags;
@@ -249,6 +268,7 @@ export function resolveHead(head: unknown): HeadTag[] {
 function resolveHeadTag(
   tag: HeadTag['tag'],
   declaration: Record<string, unknown>,
+  base: string,
 ): HeadTag {
   const field = HEAD_CONTENT[tag];
   const result: HeadTag = { tag, attrs: {} };
@@ -315,6 +335,7 @@ function resolveHeadTag(
     if (typeof url !== 'string' || !url.trim()) {
       invalid(`head.${tag} ${key}`, 'a non-empty string');
     }
+    attrs[key] = withBase(base, url);
   }
   return result;
 }

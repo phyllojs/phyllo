@@ -1,5 +1,6 @@
 export { useFrontmatter, usePage, usePages, useSearch, useSite } from './hooks';
 export type { ContentPage, Frontmatter, PageData, SiteData } from './data';
+export { withBase } from './url';
 export { HeadResources } from './render/document';
 export type { HeadConfig, HeadTag, Resources } from './head';
 export type {

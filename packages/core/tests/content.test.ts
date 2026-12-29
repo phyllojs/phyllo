@@ -199,6 +199,33 @@ test.each(['md', 'mdx'])('相对文章链接（%s）', async format => {
   expect(result.code).toContain('"/guide?lang=en#install"');
 });
 
+test.each(['md', 'mdx'])('子路径链接（%s）', async format => {
+  const { byFile } = contentPaths(['docs/guide.md']);
+  const { code, page, search } = await compileContent(
+    { ...project, config: { ...project.config, base: '/docs/' } },
+    `/site/content/index.${format}`,
+    [
+      '[Guide](./docs/guide.md?lang=en#install)',
+      '![Logo](/logo.svg)',
+      '[CDN](//cdn.example.com/)',
+      '[Install](#install)',
+      '',
+      '## Install',
+    ].join('\n'),
+    byFile,
+  );
+
+  expect(page.url).toBe('/');
+  expect(code).toContain('"/docs/docs/guide?lang=en#install"');
+  expect(code).toContain('"/docs/logo.svg"');
+  expect(code).toContain('"//cdn.example.com/"');
+  expect(code).toContain('"#install"');
+  expect(search.map(section => section.url)).toEqual([
+    '/docs/',
+    '/docs/#install',
+  ]);
+});
+
 test.each(['md', 'mdx'])('引用式链接（%s）', async format => {
   const { byFile } = contentPaths(['guide.md']);
   const { code } = await compileContent(

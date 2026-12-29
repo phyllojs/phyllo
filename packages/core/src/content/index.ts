@@ -189,5 +189,5 @@ export async function indexContent(
     new Blob([json], { type: 'application/json; charset=utf-8' }),
   );
 
-  return { pages, entries, searchUrl: `/${path}` };
+  return { pages, entries, searchUrl: project.config.base + path };
 }

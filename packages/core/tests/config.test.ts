@@ -101,6 +101,7 @@ test('拒绝不支持的头部属性', () => {
 test('配置缺省值', () => {
   expect(resolveConfig({ theme: 'phyllo-theme-example' })).toEqual({
     theme: 'phyllo-theme-example',
+    base: '/',
     head: [],
     redirects: {},
     search: false,
@@ -130,6 +131,37 @@ test('配置缺省值', () => {
     head: [{ tag: 'meta', attrs: { name: 'theme-color', content: '#fff' } }],
   });
   expect(resolved.markdown.highlight).toBe(false);
+});
+
+test('部署路径', () => {
+  const theme = 'phyllo-theme-example';
+  const head = {
+    base: { href: '/' },
+    link: [{ href: '/logo.svg' }],
+    script: [{ src: '/analytics.js' }],
+  };
+
+  expect(resolveConfig({ theme, base: '/docs/', head }).head).toEqual([
+    { tag: 'base', attrs: { href: '/' } },
+    { tag: 'link', attrs: { href: '/docs/logo.svg' } },
+    { tag: 'script', attrs: { src: '/docs/analytics.js' } },
+  ]);
+
+  for (const base of [
+    null,
+    'docs/',
+    '/docs',
+    '//cdn.example.com/',
+    '/../',
+    '/docs/?v=1',
+    '/_phyllo/',
+    '/_bun/',
+    '/_bun/client/',
+  ]) {
+    expect(() => resolveConfig({ theme, base })).toThrow('Invalid base.');
+  }
+
+  expect(resolveConfig({ theme, base: '/_bundle/' }).base).toBe('/_bundle/');
 });
 
 test('静态目录前缀', () => {

@@ -2,7 +2,7 @@ import { realpathSync, statSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 
 import { Glob, ModuleGraph, resolveSync } from 'bun';
-import type { Resources } from 'phyllo';
+import { type Resources, withBase } from 'phyllo';
 
 import {
   assertInputsOutsideOutdir,
@@ -235,7 +235,7 @@ export async function createBuild(
   const { client, server } = await writeEntries(project, index, entryDir);
   const assetDir = '_phyllo/';
   const buildOptions = {
-    publicPath: `/${assetDir}`,
+    publicPath: project.config.base + assetDir,
     naming: '[name]-[hash].[ext]',
     plugins: [contentPlugin(loader)],
     define: {
@@ -316,7 +316,10 @@ export async function createBuild(
       const destination = redirects.get(url);
 
       if (destination !== undefined) {
-        files.set(filename, renderRedirect(destination));
+        files.set(
+          filename,
+          renderRedirect(withBase(project.config.base, destination)),
+        );
 
         continue;
       }
