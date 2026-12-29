@@ -22,7 +22,7 @@ import {
   serve,
   write,
 } from 'bun';
-import type { HeadTag } from 'phyllo';
+import { type HeadTag, withBase } from 'phyllo';
 import { find, hastToReact, html } from 'property-information';
 
 import {
@@ -37,6 +37,7 @@ import {
   loadDevCss,
   resolveAsset,
 } from '../build/assets';
+import { fillTemplate, readTemplate } from '../build/entries';
 import { resolveSiteRuntime } from '../build/plugin';
 import { MissingDirectoryError } from '../config/project';
 import { pageFile } from '../content';
@@ -68,8 +69,10 @@ const state: DevServerState = { closed: false };
 const ROOT = process.cwd();
 const PUBLIC = join(ROOT, 'public');
 
+const ENTRY_DIR = join(ROOT, '.phyllo', 'dev');
+const RELOAD_ENTRY = join(ENTRY_DIR, 'reload.ts');
 // Bun 内联 JSON，重写这个共享依赖能让已加载的正文重新执行 onLoad。
-const CONTENT_ENTRY = 'content.json';
+const CONTENT_ENTRY = join(ENTRY_DIR, 'content.json');
 
 // 区分 JS 导入的地址模块与 CSS 引用的原始图片。
 const ASSET_SUFFIX = '?phyllo';
@@ -117,7 +120,7 @@ export default {
     resolveSiteRuntime(builder, ROOT);
 
     builder.onLoad({ filter: /\.css$/ }, args =>
-      loadDevCss(args, state.build!),
+      loadDevCss(args, state.build!, RELOAD_ENTRY),
     );
 
     builder.onLoad({ filter: /\.mdx?$/ }, async ({ path }) => {
@@ -130,10 +133,8 @@ export default {
       if (code === undefined) {
         return;
       }
-      const entry = join(build.project.workDir, 'dev', CONTENT_ENTRY);
-
       return {
-        contents: `${code}\nimport ${JSON.stringify(entry)};\n`,
+        contents: `${code}\nimport ${JSON.stringify(CONTENT_ENTRY)};\n`,
         loader: 'jsx',
       };
     });
@@ -154,7 +155,7 @@ export default {
 
     builder.onLoad({ filter: /\?phyllo$/ }, async ({ path }) => {
       const source = path.slice(0, -ASSET_SUFFIX.length);
-      const code = await assetModule(source, state.build!);
+      const code = await assetModule(source, state.build!, RELOAD_ENTRY);
 
       // 让 Bun 跟踪原图并在变化时重新生成哈希地址。
       return {
@@ -180,17 +181,6 @@ const ENTRY_SOURCE = [
   '</html>',
   '',
 ].join('\n');
-
-// 等构建完成后再刷新错误页。头部、重定向和静态文件变化需要刷新所有页面。
-function reloadSource(all: boolean) {
-  return [
-    `export const reload = ${all};`,
-    'import.meta.hot.accept(({ reload }) => {',
-    "  if (reload || document.querySelector('[data-phyllo-error]')) location.reload();",
-    '});',
-    '',
-  ].join('\n');
-}
 
 const CLIENT_STUB = [
   '// 首次构建成功前占位，createBuild 会写入真正的客户端入口。',
@@ -221,29 +211,38 @@ type DevRequestTarget =
  * pathname 使用网络形式，保留百分号编码，与路由表的键一致；
  * 输出文件按解码后的路径存放，只在查找 files 时解码。
  *
- * @param pathname - 请求路径。
+ * @param pathname - 浏览器请求的路径。
  * @param state - 当前构建结果。
+ * @param base - 站点部署路径。
  * @returns 请求对应的处理目标。
  */
 export function resolveRequest(
   pathname: string,
   state: DevRequestState,
+  base = '/',
 ): DevRequestTarget {
-  const destination = state.redirects.get(pathname);
+  if (!pathname.startsWith(base)) {
+    if (pathname === '/' || pathname + '/' === base) {
+      return { type: 'redirect', destination: base, status: 302 };
+    }
+    return { type: 'missing' };
+  }
+  const url = pathname.slice(base.length - 1);
+  const redirect = state.redirects.get(url);
+  const destination = redirect ?? state.aliases.get(url);
 
   if (destination !== undefined) {
-    return { type: 'redirect', destination, status: 302 };
+    return {
+      type: 'redirect',
+      destination: withBase(base, destination),
+      status: redirect === undefined ? 308 : 302,
+    };
   }
-  const alias = state.aliases.get(pathname);
 
-  if (alias !== undefined) {
-    return { type: 'redirect', destination: alias, status: 308 };
+  if (state.routes.has(url)) {
+    return { type: 'page', url };
   }
-
-  if (state.routes.has(pathname)) {
-    return { type: 'page', url: pathname };
-  }
-  const path = decodePath(pathname);
+  const path = decodePath(url);
 
   if (path === undefined) {
     return { type: 'missing' };
@@ -282,10 +281,8 @@ function decodePath(pathname: string): string | undefined {
  */
 async function startServer(options: DevOptions) {
   const watchers = new Map<string, ReturnType<typeof watch>>();
-  const entryDir = join(ROOT, '.phyllo', 'dev');
-  const reloadEntry = join(entryDir, 'reload.ts');
-  const contentEntry = join(entryDir, CONTENT_ENTRY);
   const updates = new Set<Update>();
+  const reloadTemplate = await readTemplate('reload');
 
   // 失败时保留已发现的依赖，下一次成功后直接使用该次构建的文件集合。
   let inputs = new Set<string>();
@@ -644,7 +641,11 @@ async function startServer(options: DevOptions) {
       throw new Error('The development server is not ready.');
     }
     const url = new URL(request.url);
-    const target = resolveRequest(url.pathname, build);
+    const target = resolveRequest(
+      url.pathname,
+      build,
+      build.project.config.base,
+    );
 
     if (target.type === 'redirect') {
       return Response.redirect(target.destination + url.search, target.status);
@@ -738,12 +739,17 @@ async function startServer(options: DevOptions) {
         const reload = updates.delete('reload');
 
         if (updates.delete('content')) {
-          await write(contentEntry, 'null');
+          await write(CONTENT_ENTRY, 'null');
         }
 
-        if (build) {
-          await write(reloadEntry, reloadSource(reload));
-        }
+        // 连续保存静态文件时，即使入口内容相同也要通知浏览器。
+        await write(
+          RELOAD_ENTRY,
+          fillTemplate(reloadTemplate, {
+            BASE: JSON.stringify(state.build!.project.config.base),
+            RELOAD: String(reload),
+          }),
+        );
       } catch (error) {
         updates.delete('content');
         updates.delete('reload');
@@ -761,12 +767,11 @@ async function startServer(options: DevOptions) {
     }));
   }
 
-  await writeIfChanged(join(entryDir, 'client.ts'), CLIENT_STUB);
-  await writeIfChanged(join(entryDir, 'index.html'), ENTRY_SOURCE);
-  await writeIfChanged(reloadEntry, reloadSource(false));
-  await writeIfChanged(contentEntry, 'null');
+  await writeIfChanged(join(ENTRY_DIR, 'client.ts'), CLIENT_STUB);
+  await writeIfChanged(join(ENTRY_DIR, 'index.html'), ENTRY_SOURCE);
+  await writeIfChanged(CONTENT_ENTRY, 'null');
 
-  const entry = (await import(join(entryDir, 'index.html')))
+  const entry = (await import(join(ENTRY_DIR, 'index.html')))
     .default as HTMLBundle;
   /*
    * HTML 入口必须在服务器创建时注册：通过 server.reload 添加或替换的
@@ -817,7 +822,9 @@ async function startServer(options: DevOptions) {
   });
   syncWatchers();
   await update('build');
-  process.send?.(server.url.href);
+  process.send?.(
+    new URL(state.build?.project.config.base ?? '/', server.url).href,
+  );
 }
 
 if (import.meta.main) {

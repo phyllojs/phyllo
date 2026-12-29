@@ -16,7 +16,9 @@ const TEMPLATE_DIR = new URL('./templates/', import.meta.url);
  * @param name - 入口名称。
  * @returns 模板内容。
  */
-function readTemplate(name: 'app' | 'client' | 'server'): Promise<string> {
+export function readTemplate(
+  name: 'app' | 'client' | 'server' | 'reload',
+): Promise<string> {
   return file(new URL(`${name}.ts.tpl`, TEMPLATE_DIR)).text();
 }
 
@@ -28,7 +30,10 @@ function readTemplate(name: 'app' | 'client' | 'server'): Promise<string> {
  * @returns 替换后的源码。
  * @throws 模板出现未提供值的占位符时抛出错误。
  */
-function fill(source: string, values: Record<string, string>): string {
+export function fillTemplate(
+  source: string,
+  values: Record<string, string>,
+): string {
   return source.replace(/__([A-Z_]+)__/g, (_match, name: string) => {
     const value = values[name];
 
@@ -67,7 +72,7 @@ export async function writeEntries(
     readTemplate('server'),
   ]);
 
-  const app = fill(appTemplate, {
+  const app = fillTemplate(appTemplate, {
     THEME: quote(theme),
     CONTEXT: quote(JSON.stringify(context)),
     CONTENT: quote(relative(entryDir, content).split(sep).join('/')),
@@ -81,7 +86,7 @@ export async function writeEntries(
     writeIfChanged(client, clientTemplate),
     writeIfChanged(
       server,
-      fill(serverTemplate, { RUNTIME: quote(runtimePath) }),
+      fillTemplate(serverTemplate, { RUNTIME: quote(runtimePath) }),
     ),
   ]);
 

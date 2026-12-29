@@ -2,6 +2,7 @@ import type { ComponentType, PropsWithChildren } from 'react';
 
 import { type AppContext, RenderContext } from '../context';
 import type { Resources } from '../head';
+import { withBase } from '../url';
 
 /**
  * 创建站点应用的输入。
@@ -23,6 +24,10 @@ export function createApp(options: AppOptions) {
   const { Layout, site, pages, home, loaders, searchUrl } = options;
 
   return async (url: string, resources: Resources) => {
+    // 部署路径变更时由热更新入口导航，避免将旧地址误判为已删除的页面。
+    if (import.meta.hot && location.pathname !== withBase(site.base, url)) {
+      return null;
+    }
     const page =
       pages.find(page => page.url === url) ?? (url === '/' ? home : undefined);
 

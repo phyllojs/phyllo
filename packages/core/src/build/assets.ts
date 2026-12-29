@@ -48,12 +48,14 @@ export function resolveAsset({ kind, path, resolveDir }: OnResolveArgs) {
  *
  * @param path - 资源文件的绝对路径。
  * @param loader - 当前构建的资源加载环境。
+ * @param baseModule - 开发客户端从热更新模块读取当前部署路径。
  * @returns 模块代码。
  * @throws 资源位于输出目录内时抛出错误。
  */
 export async function assetModule(
   path: string,
   { project, files }: AssetLoader,
+  baseModule?: string,
 ): Promise<string> {
   assertInputOutsideOutdir(project.outdir, await realpath(path));
 
@@ -63,6 +65,13 @@ export async function assetModule(
 
   files.set(target, new Blob([bytes], { type: asset.type }));
 
+  // Bun 会缓存地址模块，开发客户端通过共享入口跟随部署路径变化。
+  if (baseModule) {
+    return [
+      `import { base } from ${JSON.stringify(baseModule)};`,
+      `export default base + ${JSON.stringify(target)};`,
+    ].join('\n');
+  }
   return `export default ${JSON.stringify(project.config.base + target)};`;
 }
 
@@ -70,6 +79,7 @@ export async function assetModule(
 export async function loadDevCss(
   { path, with: attrs }: OnLoadArgs,
   loader: AssetLoader,
+  baseModule?: string,
 ): Promise<OnLoadResult> {
   // Bun 1.5 热更新时会按扩展名重新加载文本，导致组件丢失导入值。
   if (attrs?.type === 'text') {
@@ -78,6 +88,9 @@ export async function loadDevCss(
 
   // Bun.serve 和 Bun.build 的文件地址不同，接管时两端需要同一个 URL。
   if (attrs?.type === 'file') {
-    return { loader: 'js', contents: await assetModule(path, loader) };
+    return {
+      loader: 'js',
+      contents: await assetModule(path, loader, baseModule),
+    };
   }
 }

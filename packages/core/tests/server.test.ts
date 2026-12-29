@@ -3,12 +3,16 @@ import { expect, test } from 'bun:test';
 import { resolveRequest } from '../src/dev/server';
 
 const state = {
-  redirects: new Map<string, string>([['/old', '/new']]),
+  redirects: new Map<string, string>([
+    ['/old', '/new'],
+    ['/home', '/'],
+  ]),
   aliases: new Map<string, string>([
     ['/page/', '/page'],
     ['/page.html', '/page'],
   ]),
   routes: new Map<string, string>([
+    ['/', 'index.html'],
     ['/page', 'page.html'],
     ['/old', 'old.html'],
   ]),
@@ -30,6 +34,34 @@ test('重定向与别名优先', () => {
       status: 308,
     });
   }
+});
+
+test('子路径预览', () => {
+  const request = (path: string) => resolveRequest(path, state, '/docs/');
+
+  for (const path of ['/', '/docs', '/docs/home']) {
+    expect(request(path)).toEqual({
+      type: 'redirect',
+      destination: '/docs/',
+      status: 302,
+    });
+  }
+  expect(request('/docs/')).toEqual({ type: 'page', url: '/' });
+  expect(request('/docs/page')).toEqual({ type: 'page', url: '/page' });
+  expect(request('/docs/logo.svg')).toEqual({
+    type: 'static',
+    source: '/site/public/logo.svg',
+  });
+  expect(request('/docs/old')).toMatchObject({
+    destination: '/docs/new',
+    status: 302,
+  });
+  expect(request('/docs/page.html')).toMatchObject({
+    destination: '/docs/page',
+    status: 308,
+  });
+  expect(request('/logo.svg')).toEqual({ type: 'missing' });
+  expect(request('/docs-other/page')).toEqual({ type: 'missing' });
 });
 
 test('编码地址与输出文件', () => {

@@ -18,7 +18,7 @@ import {
 } from '../packages/core/src/content/compile';
 import { contentPaths } from '../packages/core/src/content/paths';
 import { dev } from '../packages/core/src/dev';
-import { verifyProject, waitFor } from './verify-project';
+import { verifyProject, waitFor, waitForPage } from './verify-project';
 
 /**
  * 验证内容缓存的复用与释放，以及资源、目录链接和配置依赖变化后的重建。
@@ -130,7 +130,7 @@ const resources = { styles: [], scripts: [], head: [] };
 
 await write(
   join(site, 'content/index.mdx'),
-  ['```js', 'const highlighted = 1;', '```', ''].join('\n'),
+  ['```js', 'const highlighted = 1;', '```', '', '[Guide](/old)'].join('\n'),
 );
 
 const old = join(site, 'content/old.md');
@@ -159,6 +159,7 @@ await write(
     '',
     'export default {',
     '  redirects,',
+    '  base: options.base,',
     "  theme: 'phyllo-theme-docs',",
     '  title: options.title,',
     '  search: options.search,',
@@ -336,16 +337,19 @@ try {
     throw new Error('开发服务初始页面未使用配置值。');
   }
 
-  await write(
-    options,
-    JSON.stringify({ title: 'TITLE_THREE', highlight: false, search: true }),
-  );
+  const settings = { title: 'TITLE_THREE', highlight: false, search: true };
 
-  const updated = await waitFor(server.url, '/', 200, 'TITLE_THREE');
+  await write(options, JSON.stringify(settings));
+
+  const { page: updated } = await waitForPage(server.url, '/', 'TITLE_THREE');
 
   if (updated.includes('class="shiki')) {
     throw new Error('开发重建未使用新的高亮配置。');
   }
+
+  // 只改部署路径时，服务端和已加载的客户端都要更新正文链接。
+  await write(options, JSON.stringify({ ...settings, base: '/docs/' }));
+  await waitForPage(server.url, '/docs/', '/docs/old');
 
   // 插件运行时才导入的站外模块也应触发重建。
   const footer = join(root, 'footer.ts');
