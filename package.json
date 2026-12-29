@@ -24,7 +24,7 @@
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.3",
-    "@commitlint/config-conventional": "^21.2.3",
+    "@commitlint/config-conventional": "^21.2.4",
     "@commitlint/types": "^21.2.0",
     "@types/bun": "^1.5.0",
     "@types/react": "^19.2.0",
