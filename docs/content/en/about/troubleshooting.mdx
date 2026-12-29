@@ -196,7 +196,7 @@ See [Configure search](../themes/docs/search.mdx) for the documentation theme or
 ## Deployment \{#deployment\}
 
 - **The homepage works but articles return a 404.** Enable clean URLs on your host so `/path` resolves to `/path.html`.
-- **Assets disappear when you deploy to a subpath.** Deploy the site at the domain root.
+- **Assets disappear when you deploy to a subpath.** Check that [`base`](../reference/configuration.mdx#base) matches the path where you host the site. If you change it, rebuild and redeploy the site.
 - **Images are missing.** Check that you uploaded all of `dist/` and that the image URLs match the build output.
 - **Interactive components don’t respond.** Check that the page scripts load and look for errors in the browser console.
 

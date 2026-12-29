@@ -55,7 +55,7 @@ content/
 
 ## `public/` 目录 \{#public\}
 
-需要为资源指定固定地址时，可以创建 `public/` 目录。例如，Phyllo 会把 `public/favicon.svg` 原样复制到输出目录的根目录。访问地址为 `/favicon.svg`。
+需要为资源指定固定地址时，可以创建 `public/` 目录。例如，Phyllo 会把 `public/favicon.svg` 原样复制到输出目录的根目录，默认访问地址为 `/favicon.svg`。
 
 建议把文章引用的图片放在 `content/` 中。构建时，Phyllo 会给文件名加上内容哈希，并改写图片引用。两种方式的区别见 [链接与资源](./links-and-assets.mdx)。
 

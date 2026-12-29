@@ -28,6 +28,7 @@ Each theme defines its own settings. The documentation theme reads navigation an
 | Option                   | Default     | Purpose                                                    |
 | ------------------------ | ----------- | ---------------------------------------------------------- |
 | `theme`                  | Required    | Package name of an installed theme                         |
+| `base`                   | `'/'`       | Base path for the site                                     |
 | `title`                  | `undefined` | Site name                                                  |
 | `description`            | `undefined` | Default page description                                   |
 | `head`                   | `{}`        | Additional HTML head tags                                  |
@@ -46,6 +47,18 @@ Use the package name for `theme` even when the theme is local.
 Both `content` and `outdir` must be subdirectories of the site. After a successful build, Phyllo replaces the entire `outdir`.
 
 The output directory must not overlap the content directory, static file directories, or theme packages. The same restriction applies to `public/`, `themes/`, `node_modules/`, `.phyllo/`, and `.git/`.
+
+## Base path \{#base\}
+
+`base` is the URL prefix for your site in development and production. For a site at `https://example.com/docs/`, set `base` to `'/docs/'`.
+
+The path must start and end with `/`. Percent-encode spaces and non-ASCII characters. The prefixes `/_bun/` and `/_phyllo/` are reserved. Wildcards, query strings, and anchors aren’t allowed.
+
+Omit the prefix from paths in `redirects`, `static`, and the documentation theme’s navigation. Phyllo adds it to the URLs it generates for internal Markdown links and images, build assets, local search results, and redirect targets.
+
+Phyllo also adds the base path to `href` values in `head.link` and `src` values in `head.script` when they start with a single `/`. External URLs stay unchanged.
+
+In themes and MDX components, use [`withBase`](./hooks.mdx#use-site) to build links. The separate `head.base` option adds an HTML `<base>` tag and has no effect on the site’s base path.
 
 ## Title and description \{#metadata\}
 
@@ -151,7 +164,7 @@ A redirect takes precedence over an article at the source path. The article’s 
 search: true,
 ```
 
-Phyllo serves the index at `/_phyllo/search-<hash>.json`, where `<hash>` depends on the index contents. Themes query it through [`useSearch()`](./hooks.mdx#use-search) without specifying the URL.
+Phyllo writes the index to `_phyllo/search-<hash>.json` in the output directory. The index contents determine the hash. Themes query the index through [`useSearch()`](./hooks.mdx#use-search) without specifying the URL.
 
 When search is off, Phyllo skips index generation and queries return no results.
 

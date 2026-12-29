@@ -24,6 +24,7 @@ export default {
 | 字段                     | 默认值      | 说明                           |
 | ------------------------ | ----------- | ------------------------------ |
 | `theme`                  | 必填        | 已安装的主题包名               |
+| `base`                   | `'/'`       | 站点的部署路径                 |
 | `title`                  | `undefined` | 站点名称                       |
 | `description`            | `undefined` | 页面的默认描述                 |
 | `head`                   | `{}`        | 追加 HTML 头部标签             |
@@ -42,6 +43,18 @@ export default {
 `content` 和 `outdir` 都必须是站点内的子目录。构建成功后，Phyllo 会替换整个 `outdir`。
 
 输出目录不能与内容目录、静态文件目录或主题包重叠。`public/`、`themes/`、`node_modules/`、`.phyllo/` 和 `.git/` 也不能与输出目录重叠。
+
+## 部署路径 \{#base\}
+
+`base` 指定预览和部署时的站点根路径。部署到 `https://example.com/docs/` 时，填写 `'/docs/'`。
+
+路径以 `/` 开头和结尾。中文和空格等字符需要 URL 编码。路径不能以 `/_bun/` 或 `/_phyllo/` 开头，也不能包含通配符、查询参数或锚点。
+
+在 `redirects`、`static` 和文档主题的导航中，继续填写站内路径。Phyllo 会为 Markdown 链接和图片、构建资源、本地搜索结果及跳转目标添加部署前缀。
+
+`head.link` 的 `href` 和 `head.script` 的 `src` 以单个 `/` 开头时，Phyllo 也会添加部署前缀。外部网址保持原样。
+
+主题和 MDX 组件可以用 [`withBase`](./hooks.mdx#use-site) 生成链接。`head.base` 只输出 HTML 的 `<base>` 标签，不设置站点的部署路径。
 
 ## 标题和描述 \{#metadata\}
 
@@ -147,7 +160,7 @@ Phyllo 会合并连续的跳转。上例中，访问 `/old-guide` 或 `/guide` �
 search: true,
 ```
 
-索引地址为 `/_phyllo/search-<hash>.json`。索引内容决定 `<hash>` 的值。主题通过 [`useSearch()`](./hooks.mdx#use-search) 查询索引，无需指定文件地址。关闭本地搜索后，Phyllo 不生成索引，查询返回空结果。
+Phyllo 将索引写入输出目录下的 `_phyllo/search-<hash>.json`。索引内容决定 `<hash>` 的值。主题通过 [`useSearch()`](./hooks.mdx#use-search) 查询索引，无需指定文件地址。关闭本地搜索后，Phyllo 不生成索引，查询返回空结果。
 
 主题负责提供搜索界面。`search` 不影响主题接入的远程搜索。各主题自行定义远程服务的连接参数。
 

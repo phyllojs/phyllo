@@ -36,7 +36,7 @@ Use the full URL for links to other sites.
 [Phyllo on GitHub](https://github.com/phyllojs/phyllo)
 ```
 
-Phyllo leaves URLs that start with `/`, `#`, or `?` unchanged.
+Phyllo leaves external URLs and links that start with `//`, `#`, or `?` unchanged.
 
 ## Add an image \{#images\}
 
@@ -62,7 +62,9 @@ You can use references for images too. Phyllo checks only the definitions you us
 
 ## The `public/` directory \{#public\}
 
-Use `public/` for files that need a fixed URL, such as favicons, fonts, or images that other systems link to. Phyllo copies `public/logo.svg` unchanged to the output directory. Refer to it by its path from the site root, `/logo.svg`.
+Use `public/` for files that need a fixed URL, such as favicons, fonts, or images that other systems link to. Phyllo copies these files unchanged to the output directory.
+
+In Markdown, use `![Project logo](/logo.svg)` to display `public/logo.svg`. If [`base`](../reference/configuration.mdx#base) is `'/docs/'`, the browser requests `/docs/logo.svg`. Phyllo doesn’t rewrite links inside static files, so use relative paths there.
 
 Keep images that belong to articles in `content/`. See [How Phyllo builds assets](#assets).
 
@@ -84,7 +86,7 @@ static: {
 },
 ```
 
-Open `/demo/index.html` to preview the demo. By default, Phyllo copies the files unchanged to `dist/demo/` when it builds the documentation site. Relative links in the demo keep working.
+By default, the demo is available at `/demo/index.html`. With `base: '/docs/'`, open `/docs/demo/index.html` instead. In both cases, Phyllo copies the files unchanged to `demo/` in the output directory, so relative links in the demo keep working.
 
 During development, changes to files in `public/` or a directory mapped with `static` trigger a full reload of open Phyllo pages. If you open a static HTML file directly, refresh it manually. Phyllo serves it unchanged.
 
@@ -110,7 +112,7 @@ Phyllo checks relative links and image paths written in Markdown. The build fail
 - A relative link points outside the content directory.
 - An image or another referenced asset is missing.
 
-Phyllo leaves root-relative URLs and URLs in HTML or JSX `href` and `src` attributes unchanged. It doesn’t check whether those pages or files exist.
+For paths that start with `/`, Phyllo doesn’t check whether the target page or file exists. It doesn’t check or rewrite `href` and `src` values you set directly in HTML or JSX. In React components, use [`withBase`](../reference/hooks.mdx#use-site) to add the base path.
 
 [Duplicate anchors](../about/troubleshooting.mdx#duplicate-anchor) on a page cause a build error. Phyllo doesn’t check whether the target page contains the anchor specified in a link.
 

@@ -9,15 +9,19 @@ React 组件可以通过 Hook 读取站点数据、页面数据和搜索结果�
 使用 `useSite()` 读取站点的公共信息。
 
 ```tsx
-import { useSite } from 'phyllo';
+import { useSite, withBase } from 'phyllo';
 
-export function SiteName() {
+export function SiteLogo() {
   const site = useSite();
-  return <span>{site.title}</span>;
+  return <img src={withBase(site.base, '/logo.svg')} alt={site.title ?? ''} />;
 }
 ```
 
 `useSite()` 返回 `SiteData`。未配置的 `title`、`description` 和 `lang` 字段值为 `undefined`。
+
+`site.base` 是 [部署路径](./configuration.mdx#base)，默认为 `/`。上例用 `withBase` 为 `public/logo.svg` 生成访问地址。部署到 `/docs/` 时，图片地址为 `/docs/logo.svg`。
+
+`withBase(base, url)` 只为以单个 `/` 开头的站内路径添加前缀。外部网址、相对路径、查询参数和锚点保持原样。通过 `import` 导入的图片和本地搜索结果已经包含部署路径，可以直接使用。
 
 `search` 在类型定义中是可选字段。Phyllo 在运行时会传入布尔值，表示是否生成本地搜索索引。主题决定是否显示搜索入口。
 
@@ -28,17 +32,18 @@ export function SiteName() {
 使用 `usePage()` 读取当前页面的信息。
 
 ```tsx
-import { usePage } from 'phyllo';
+import { usePage, useSite, withBase } from 'phyllo';
 
 export function CurrentPage() {
+  const { base } = useSite();
   const page = usePage();
-  return <a href={page.url}>{page.title}</a>;
+  return <a href={withBase(base, page.url)}>{page.title}</a>;
 }
 ```
 
 | 字段          | 类型                      | 说明                                     |
 | ------------- | ------------------------- | ---------------------------------------- |
-| `url`         | `string`                  | 页面地址，例如 `/guide/start`            |
+| `url`         | `string`                  | 不含部署前缀的站内路径，例如 `/guide`    |
 | `title`       | `string`                  | [页面名称](./configuration.mdx#metadata) |
 | `description` | `string` 或 `undefined`   | 当前页的描述，不包含站点默认描述         |
 | `filePath`    | `string` 或 `undefined`   | 相对于内容目录的源文件路径               |
@@ -76,9 +81,10 @@ export function Summary() {
 使用 `usePages()` 获取页面元数据。列表只包含有源文件的页面。
 
 ```tsx
-import { usePages } from 'phyllo';
+import { usePages, useSite, withBase } from 'phyllo';
 
 export function GuideLinks() {
+  const { base } = useSite();
   const pages = usePages().filter(page =>
     page.filePath.startsWith('zh/guide/'),
   );
@@ -87,7 +93,7 @@ export function GuideLinks() {
     <ul>
       {pages.map(page => (
         <li key={page.url}>
-          <a href={page.url}>{page.title}</a>
+          <a href={withBase(base, page.url)}>{page.title}</a>
         </li>
       ))}
     </ul>
@@ -145,7 +151,7 @@ export function SearchButton() {
 
 | 字段      | 类型       | 说明                           |
 | --------- | ---------- | ------------------------------ |
-| `url`     | `string`   | 页面地址，章节结果带锚点       |
+| `url`     | `string`   | 含部署前缀的地址，章节带锚点   |
 | `title`   | `string`   | 页面名称                       |
 | `heading` | `string`   | 章节标题，页面级结果为空字符串 |
 | `snippet` | `string`   | 正文摘要，可以为空字符串       |

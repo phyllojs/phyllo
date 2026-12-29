@@ -43,7 +43,7 @@ A layout is a React component that returns the page structure. It receives the c
 Put the following code in `themes/local/src/index.tsx`.
 
 ```tsx
-import { HeadResources, usePage, usePages, useSite } from 'phyllo';
+import { HeadResources, usePage, usePages, useSite, withBase } from 'phyllo';
 import type { PropsWithChildren } from 'react';
 
 export default function Layout({ children }: PropsWithChildren) {
@@ -73,7 +73,7 @@ export default function Layout({ children }: PropsWithChildren) {
                 .filter(article => article.hasContent)
                 .map(article => (
                   <li key={article.url}>
-                    <a href={article.url}>{article.title}</a>
+                    <a href={withBase(site.base, article.url)}>{article.title}</a>
                   </li>
                 ))}
             </ul>

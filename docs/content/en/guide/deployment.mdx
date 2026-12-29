@@ -6,6 +6,16 @@ description: Build your Phyllo site, configure clean URLs and a custom 404 page,
 
 When your articles are ready, build the site and deploy the generated files to a static host. Phyllo uses Bun for the build. Your host can serve the files without running Bun.
 
+## Set the base path \{#base\}
+
+If your site is at the root of a domain, such as `https://docs.example.com/`, you can skip this step. To publish it at `https://example.com/docs/`, set [`base`](../reference/configuration.mdx#base) in `phyllo.config.ts` before you build.
+
+```ts
+base: '/docs/',
+```
+
+Keep using `/getting-started` in Markdown links and navigation. The article is available at `/docs/getting-started` both locally and after deployment. If you change `base` during development, open pages automatically switch to their new URLs.
+
 ## Build the site \{#build\}
 
 Run the build command in your project directory.
@@ -18,9 +28,9 @@ When the terminal prints `Built … pages`, the build is complete. Deploy the co
 
 ## Build output \{#output\}
 
-Each page URL corresponds to one HTML file.
+Each site path maps to one HTML file. Changing `base` doesn’t change the layout of the output directory.
 
-| Page URL              | Output file               |
+| Site path             | Output file               |
 | --------------------- | ------------------------- |
 | `/`                   | `index.html`              |
 | `/getting-started`    | `getting-started.html`    |
@@ -36,7 +46,7 @@ A reader who already has a page open might start their first search after you de
 
 Phyllo omits `.html` from page URLs. Choose a host that supports extensionless URLs, often called clean URLs. A request for `/getting-started` should return `getting-started.html`, and a request for `/` should return `index.html`.
 
-Deploy the site at the root of a domain, such as `https://docs.example.com/`. Phyllo generates links and asset URLs that start with `/`. Deploying under a path such as `/my-project/` will break links and asset requests.
+With `base: '/docs/'`, publish the contents of `dist/` under `/docs/`. Your host should serve `dist/getting-started.html` for requests to `/docs/getting-started`.
 
 Preserve the full directory structure of `dist/` when uploading. Rewriting every request to the homepage will prevent readers from opening articles.
 

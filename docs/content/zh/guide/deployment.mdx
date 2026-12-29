@@ -2,6 +2,16 @@
 
 文章写好后，先用 Bun 构建站点，再将生成的静态文件部署到托管服务。托管时无需运行 Bun。
 
+## 选择部署路径 \{#base\}
+
+如果站点的首页是 `https://docs.example.com/`，可以直接构建。要部署到 `https://example.com/docs/`，请先在 `phyllo.config.ts` 中设置 [`base`](../reference/configuration.mdx#base)。
+
+```ts
+base: '/docs/',
+```
+
+文章和导航中的站内路径仍然写成 `/getting-started`。预览和部署后，读者通过 `/docs/getting-started` 访问这篇文章。开发时修改 `base`，已打开的页面会自动切换到新地址。
+
 ## 构建站点 \{#build\}
 
 在项目目录中运行构建命令。
@@ -14,9 +24,9 @@ bun run build
 
 ## 输出结构 \{#output\}
 
-每个页面地址对应一个输出文件。
+每个站内路径对应一个输出文件。`base` 不改变输出目录的结构。
 
-| 页面地址              | 输出文件                  |
+| 站内路径              | 输出文件                  |
 | --------------------- | ------------------------- |
 | `/`                   | `index.html`              |
 | `/getting-started`    | `getting-started.html`    |
@@ -32,7 +42,7 @@ bun run build
 
 页面地址不带 `.html`，托管服务需要支持无扩展名地址（clean URLs）。访问 `/getting-started` 时，托管服务应返回 `getting-started.html`。访问根路径时，应返回 `index.html`。
 
-将站点部署到域名根路径，例如 `https://docs.example.com/`。Phyllo 生成的链接和资源地址从 `/` 开始，部署到 `/my-project/` 等子路径会导致链接失效或资源加载失败。
+如果设置了 `base: '/docs/'`，请将 `dist/` 的内容发布到 `/docs/` 下。访问 `/docs/getting-started` 时，托管服务应返回 `dist/getting-started.html`。
 
 将所有请求重写到首页会导致文章无法访问。上传时应保留 `dist/` 中的完整目录结构。
 

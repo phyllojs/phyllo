@@ -46,6 +46,8 @@ URLs start with `/` and have no trailing slash except at the root. The same rule
 
 During development, both `/guide/` and `/guide.html` redirect to `/guide`. After deployment, your [hosting service](./deployment.mdx#hosting) handles those URLs.
 
+These examples use the default [base path](./deployment.mdx#base) of `/`. If you set `base` to `'/docs/'`, the `/guide` page is available at `/docs/guide`.
+
 ## `index` files \{#index-files\}
 
 An `index.md` or `index.mdx` file uses the URL of its directory. For example, the top-level `index` maps to `/`, and `guide/index` maps to `/guide`.

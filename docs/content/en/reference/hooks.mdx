@@ -13,15 +13,19 @@ Plain Markdown articles don’t need these APIs. Call hooks at the top level of 
 Use `useSite()` to read settings shared by all pages.
 
 ```tsx
-import { useSite } from 'phyllo';
+import { useSite, withBase } from 'phyllo';
 
-export function SiteName() {
+export function SiteLogo() {
   const site = useSite();
-  return <span>{site.title}</span>;
+  return <img src={withBase(site.base, '/logo.svg')} alt={site.title ?? ''} />;
 }
 ```
 
 `useSite()` returns `SiteData`. The `title`, `description`, and `lang` fields are `undefined` when omitted.
+
+`site.base` holds the [base path](./configuration.mdx#base) and defaults to `/`. The example uses `withBase` to build the URL for `public/logo.svg`. If you deploy the site under `/docs/`, the image URL is `/docs/logo.svg`.
+
+`withBase(base, url)` adds the base path only to site paths that start with a single `/`. It leaves external URLs, relative paths, query strings, and anchors unchanged. URLs for imported images and local search results already include the base path, so you can use them directly.
 
 The type marks `search` as optional, but Phyllo supplies a Boolean at runtime indicating whether it generates a local search index. The theme decides whether to show a search control.
 
@@ -32,17 +36,18 @@ The type marks `search` as optional, but Phyllo supplies a Boolean at runtime in
 Use `usePage()` to read metadata for the current page.
 
 ```tsx
-import { usePage } from 'phyllo';
+import { usePage, useSite, withBase } from 'phyllo';
 
 export function CurrentPage() {
+  const { base } = useSite();
   const page = usePage();
-  return <a href={page.url}>{page.title}</a>;
+  return <a href={withBase(base, page.url)}>{page.title}</a>;
 }
 ```
 
 | Field         | Type                      | Description                                            |
 | ------------- | ------------------------- | ------------------------------------------------------ |
-| `url`         | `string`                  | Page URL, such as `/guide/start`                       |
+| `url`         | `string`                  | Site path without `base`, such as `/guide`             |
 | `title`       | `string`                  | [Page title](./configuration.mdx#metadata)             |
 | `description` | `string` or `undefined`   | The page’s own description, excluding the site default |
 | `filePath`    | `string` or `undefined`   | Source file path relative to the content directory     |
@@ -80,9 +85,10 @@ Inside an imported snippet, `useFrontmatter()` reads the host page’s fields. T
 `usePages()` returns metadata for every page that has a source file.
 
 ```tsx
-import { usePages } from 'phyllo';
+import { usePages, useSite, withBase } from 'phyllo';
 
 export function GuideLinks() {
+  const { base } = useSite();
   const pages = usePages().filter(page =>
     page.filePath.startsWith('en/guide/'),
   );
@@ -91,7 +97,7 @@ export function GuideLinks() {
     <ul>
       {pages.map(page => (
         <li key={page.url}>
-          <a href={page.url}>{page.title}</a>
+          <a href={withBase(base, page.url)}>{page.title}</a>
         </li>
       ))}
     </ul>
@@ -147,7 +153,7 @@ Each result has the type `SearchResult`.
 
 | Field     | Type       | Description                                                |
 | --------- | ---------- | ---------------------------------------------------------- |
-| `url`     | `string`   | Page URL, including an anchor for section results          |
+| `url`     | `string`   | URL including `base` and any section anchor                |
 | `title`   | `string`   | Page title                                                 |
 | `heading` | `string`   | Section heading, or an empty string for page-level results |
 | `snippet` | `string`   | Excerpt from the body, which can be empty                  |

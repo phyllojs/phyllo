@@ -32,7 +32,7 @@
 [Phyllo 仓库](https://github.com/phyllojs/phyllo)
 ```
 
-Phyllo 会保留以 `/`、`#` 或 `?` 开头的地址。
+外部网址和以 `//`、`#` 或 `?` 开头的地址保持原样。
 
 ## 插入图片 \{#images\}
 
@@ -58,7 +58,9 @@ Phyllo 会保留以 `/`、`#` 或 `?` 开头的地址。
 
 ## `public/` 目录 \{#public\}
 
-把需要固定地址的文件放在 `public/` 中，例如标签页图标、字体和其他系统引用的图片。Phyllo 会将这些文件原样复制到输出目录。引用时，请使用从站点根路径开始的地址。例如，`public/logo.svg` 的地址是 `/logo.svg`。
+把需要固定地址的文件放在 `public/` 中，例如标签页图标、字体和其他系统引用的图片。Phyllo 会将这些文件原样复制到输出目录。
+
+在 Markdown 中用 `![项目标志](/logo.svg)` 引用 `public/logo.svg`。如果 [`base`](../reference/configuration.mdx#base) 是 `'/docs/'`，浏览器会请求 `/docs/logo.svg`。静态文件里的链接不会改写，建议使用相对路径。
 
 建议将文章引用的图片放在 `content/` 中，详见 [资源如何构建](#assets)。
 
@@ -80,7 +82,7 @@ static: {
 },
 ```
 
-预览时，访问 `/demo/index.html` 即可打开演示页面。构建时，Phyllo 默认将这些文件原样复制到文档站的 `dist/demo/`。演示页面中的相对引用仍然有效。
+演示页面的默认访问地址是 `/demo/index.html`。如果设置了 `base: '/docs/'`，访问地址就是 `/docs/demo/index.html`。构建时，Phyllo 会将这些文件原样复制到输出目录的 `demo/` 下，保留演示页面中的相对引用。
 
 开发期间，如果 `public/` 或 `static` 映射目录中的文件发生变化，已打开的 Phyllo 页面会自动整页刷新。Phyllo 会原样提供静态 HTML 文件。如果直接打开这类文件，请手动刷新。
 
@@ -106,7 +108,7 @@ Phyllo 会检查 Markdown 中的相对链接和图片路径。以下情况会导
 - 相对链接指向内容目录之外的文件。
 - 引用的图片或其他资源文件不存在。
 
-Phyllo 会原样保留以 `/` 开头的地址。直接写在 HTML 或 JSX 的 `href` 和 `src` 属性中的地址也会保留。Phyllo 不检查这些地址对应的页面或文件是否存在。
+Phyllo 不检查以 `/` 开头的地址对应的页面或文件是否存在。直接写在 HTML 或 JSX 的 `href` 和 `src` 属性中的地址也不会检查或改写。在 React 组件中，可以用 [`withBase`](../reference/hooks.mdx#use-site) 添加部署前缀。
 
 如果同一页中有 [重复的锚点](../about/troubleshooting.mdx#duplicate-anchor)，构建就会失败。Phyllo 不检查链接指向的锚点是否存在。遇到链接错误时，请查阅 [故障排查](../about/troubleshooting.mdx#broken-links)。
 

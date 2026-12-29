@@ -99,6 +99,8 @@ The theme expects records in the DocSearch format.
 
 Each record needs `url` and `hierarchy`. The `content` field is optional. The URL can be an HTTP or HTTPS URL or a site path starting with a single `/`.
 
+The theme uses each `url` exactly as Algolia returns it. If you host your site under `/docs/`, make sure the paths in your index include `/docs/`.
+
 Results use `hierarchy.lvl1` as the article title and fall back to `lvl0`. The deepest nonempty level supplies the section name. If it matches the article title, the theme displays it only once.
 
 In the crawler, use `.doc-content` for the article body and `h1` through `h6` inside it for heading levels. Exclude navigation, sidebars, and the search dialog from the article text.
