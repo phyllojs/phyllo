@@ -43,20 +43,20 @@ async function buildCount() {
   return (await file(builds).text()).length;
 }
 
-/** 等待下一次重建开始，后续请求会等待构建完成。 */
-async function waitForBuild(previous: number) {
-  const signal = AbortSignal.timeout(20_000);
-
-  for (;;) {
-    if ((await buildCount()) !== previous) {
-      return;
-    }
-
-    if (signal.aborted) {
-      throw new Error('开发服务未在时限内开始重建。');
-    }
-    await Bun.sleep(50);
+/** Bun 会为预期的 500 输出错误注解，恢复前的轮询也可能再次收到 500。 */
+function pauseWorkflowCommands() {
+  if (process.env.GITHUB_ACTIONS !== 'true') {
+    return;
   }
+
+  const token = crypto.randomUUID();
+
+  console.error(`::stop-commands::${token}`);
+  return {
+    [Symbol.dispose]() {
+      console.error(`::${token}::`);
+    },
+  };
 }
 
 function cssUrls(page: string) {
@@ -272,7 +272,6 @@ try {
 
   // 静态文件可独立更新，新增同名文件时仍须报错。
   const demo = join(parent, 'demo/dist/index.html');
-  const duplicate = join(root, 'public/demo/index.html');
 
   await write(join(root, 'public/custom.css'), ':root { color: navy; }');
   await waitFor(first.url, '/custom.css', 200, 'navy');
@@ -284,10 +283,21 @@ try {
 
   await write(demo, '<p>Hello world</p>');
   await waitFor(first.url, '/demo/index.html', 200, 'Hello world');
-  await write(duplicate, '<p>Demo</p>');
-  await waitFor(first.url, '/demo/index.html', 500);
-  await rm(duplicate);
-  await waitFor(first.url, '/demo/index.html', 200, 'Hello world');
+
+  {
+    using _ = pauseWorkflowCommands();
+    const duplicate = join(root, 'public/demo/index.html');
+
+    await write(duplicate, '<p>Demo</p>');
+    await waitFor(
+      first.url,
+      '/demo/index.html',
+      500,
+      'Static file conflicts at /demo/index.html',
+    );
+    await rm(duplicate);
+    await waitFor(first.url, '/demo/index.html', 200, 'Hello world');
+  }
 
   // 普通导入的站点外组件也需要更新服务端 HTML。
   await write(status, 'export default () => <span>Online</span>;');
@@ -354,13 +364,20 @@ try {
   await waitFor(first.url, '/article', 200, 'PLAIN_TWO');
 
   // 地址冲突时无法生成路由表，其他页面也不能继续显示旧内容。
-  const duplicatePage = join(root, 'content/example.md');
+  {
+    using _ = pauseWorkflowCommands();
+    const duplicatePage = join(root, 'content/example.md');
 
-  await write(duplicatePage, '# Example');
-
-  await waitFor(first.url, '/article', 500, 'Duplicate content route /example');
-  await rm(duplicatePage);
-  await waitFor(first.url, '/article', 200, 'PLAIN_TWO');
+    await write(duplicatePage, '# Example');
+    await waitFor(
+      first.url,
+      '/article',
+      500,
+      'Duplicate content route /example',
+    );
+    await rm(duplicatePage);
+    await waitFor(first.url, '/article', 200, 'PLAIN_TWO');
+  }
 
   // 项目目录之外、经目录链接映射的隐藏片段。
   await waitFor(first.url, '/published/alias', 200, 'ALIAS_ONE');
@@ -536,18 +553,18 @@ await write(
 const fourth = await dev(linked, { port: 0 });
 
 try {
-  // 首次配置校验失败，只修复站点外的配置模块。
-  await waitFor(fourth.url, '/article', 500);
+  {
+    using _ = pauseWorkflowCommands();
 
-  const previous = await buildCount();
+    // 首次配置校验失败，只修复站点外的配置模块。
+    await waitFor(fourth.url, '/article', 500, 'title must be a string.');
+    await write(config, settings('content'));
+    await waitFor(fourth.url, '/article', 500, 'Static directory not found');
 
-  await write(config, settings('content'));
-  await waitForBuild(previous);
-  await waitFor(fourth.url, '/article', 500);
-
-  // 只补齐配置引用的外部构建产物。
-  await write(join(parent, 'demo/dist/index.html'), '<p>Hello</p>');
-  await waitFor(fourth.url, '/demo/index.html', 200, 'Hello');
+    // 只补齐配置引用的外部构建产物。
+    await write(join(parent, 'demo/dist/index.html'), '<p>Hello</p>');
+    await waitFor(fourth.url, '/demo/index.html', 200, 'Hello');
+  }
   await waitFor(fourth.url, '/article', 200, 'PLAIN_TWO');
 
   await write(config, settings('dist', 'new-dist'));
