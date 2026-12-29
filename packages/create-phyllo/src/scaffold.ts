@@ -10,7 +10,7 @@ import { devEngines } from '../package.json';
 export const TEMPLATE_DIR = join(import.meta.dir, '..', 'templates');
 
 /** 站点和主题模板使用同一系列的 Phyllo 包。 */
-export const PHYLLO_VERSION = '^0.4.0';
+export const PHYLLO_VERSION = '^0.5.0';
 
 /**
  * 判断名称是否可以创建为新 npm 包。
