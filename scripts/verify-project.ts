@@ -1,4 +1,4 @@
-import { ok } from 'node:assert/strict';
+import { equal, ok } from 'node:assert/strict';
 import { join } from 'node:path';
 
 import { resolveConfig } from '../packages/core/src/config';
@@ -28,42 +28,66 @@ export function expectIncludes(
   }
 }
 
-export function clientEntry(page: string) {
-  const [, entry] = /src="(\/_bun\/client\/[^"]+)"/.exec(page) ?? [];
+async function read(
+  url: URL,
+  signal: AbortSignal,
+  status: number,
+  marker: string,
+) {
+  const response = await fetch(url, { signal });
+  const body = await response.text();
 
-  ok(entry, '开发页面缺少客户端入口。');
+  equal(response.status, status, `${url.pathname} 状态码不符。`);
+  ok(body.includes(marker), `${url.pathname} 返回 ${status}，缺少：${marker}`);
 
-  return entry;
+  return body;
 }
 
-/** 等待开发服务返回指定状态和正文，超时信号也能中止挂起的请求。 */
-export async function waitFor(
+async function poll<T>(
+  pathname: string,
+  check: (signal: AbortSignal) => Promise<T>,
+) {
+  const signal = AbortSignal.timeout(20_000);
+
+  let last: unknown;
+
+  while (!signal.aborted) {
+    try {
+      return await check(signal);
+    } catch (error) {
+      if (signal.aborted) {
+        break;
+      }
+      last = error;
+    }
+    await Bun.sleep(200);
+  }
+
+  throw new Error(`${pathname} 验证超时`, { cause: last ?? signal.reason });
+}
+
+export function waitFor(
   base: URL,
   pathname: string,
   status: number,
   marker = '',
 ) {
-  const signal = AbortSignal.timeout(20_000);
+  const url = new URL(pathname, base);
 
-  let last: string;
+  return poll(pathname, signal => read(url, signal, status, marker));
+}
 
-  for (;;) {
-    try {
-      const response = await fetch(new URL(pathname, base), { signal });
-      const body = await response.text();
-      const found = body.includes(marker);
+/** 热更新会替换客户端入口，每轮都从当前页面读取脚本地址。 */
+export function waitForPage(base: URL, pathname: string, marker: string) {
+  const url = new URL(pathname, base);
 
-      if (response.status === status && found) {
-        return body;
-      }
-      last = `${response.status}${!found ? `（缺少 ${marker}）` : ''}`;
-    } catch (error) {
-      last = String(error);
-    }
+  return poll(pathname, async signal => {
+    const page = await read(url, signal, 200, marker);
+    const [, entry] = /src="(\/_bun\/client\/[^"]+)"/.exec(page) ?? [];
 
-    if (signal.aborted) {
-      throw new Error(`${pathname} 未在时限内变为 ${status}：${last}`);
-    }
-    await Bun.sleep(200);
-  }
+    ok(entry, '开发页面缺少客户端入口。');
+    const bundle = await read(new URL(entry, base), signal, 200, marker);
+
+    return { page, bundle };
+  });
 }

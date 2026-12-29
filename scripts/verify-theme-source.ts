@@ -7,7 +7,7 @@ import { file, hash, write } from 'bun';
 
 import { createBuild, type SiteBuild } from '../packages/core/src/build';
 import { dev } from '../packages/core/src/dev';
-import { clientEntry, waitFor } from './verify-project';
+import { waitFor, waitForPage } from './verify-project';
 
 await using temp = await mkdtempDisposable(
   join(tmpdir(), 'phyllo-theme-source-'),
@@ -30,12 +30,6 @@ async function renderTheme(development = true) {
   const build = await createBuild(root, { development });
 
   return renderHtml(build);
-}
-
-async function checkPage(base: URL, marker: string) {
-  const page = await waitFor(base, '/page', 200, marker);
-
-  await waitFor(base, clientEntry(page), 200, marker);
 }
 
 async function writeTheme(
@@ -540,9 +534,7 @@ await writePage(
 const server = await dev(root, { port: 0 });
 
 try {
-  const pageUrl = new URL('/page', server.url);
-  const page = await waitFor(server.url, '/page', 200);
-  const bundle = await waitFor(server.url, clientEntry(page), 200);
+  const { bundle } = await waitForPage(server.url, '/page', 'Phyllo');
 
   if (!bundle.includes('BROWSER_SOURCE') || bundle.includes('RUNTIME_SOURCE')) {
     throw new Error('开发客户端产物未按 browser 字段选择主题源码。');
@@ -550,13 +542,13 @@ try {
 
   // MDX 的直接导入和 Markdown 引用都应同步到页面与客户端。
   await write(metadata, JSON.stringify({ name: 'Phyllo Docs' }));
-  await checkPage(server.url, 'Phyllo Docs');
+  await waitForPage(server.url, '/page', 'Phyllo Docs');
 
   const image = '<svg viewBox="0 0 24 24" />';
   const filename = `${hash(image).toString(16)}.svg`;
 
   await write(logo, image);
-  await checkPage(server.url, filename);
+  await waitForPage(server.url, '/page', filename);
 
   // 只有浏览器入口使用的图片在正文重建后仍可访问，切换主题后失效。
   const iconUrl = new URL(
@@ -570,7 +562,7 @@ try {
 
   // 站点外的已安装主题：不监听，服务端与客户端保持一致。
   await useTheme('theme-hoisted');
-  await checkPage(server.url, 'HOISTED_ONE');
+  await waitForPage(server.url, '/page', 'HOISTED_ONE');
 
   if ((await fetch(iconUrl)).status !== 404) {
     throw new Error('切换主题后不应再提供旧主题的图片。');
@@ -584,20 +576,11 @@ try {
   );
   await Bun.sleep(2000);
 
-  const hoistedPage = await (
-    await fetch(pageUrl, {
-      signal: AbortSignal.timeout(20_000),
-    })
-  ).text();
-  const hoistedBundle = await waitFor(
-    server.url,
-    clientEntry(hoistedPage),
-    200,
-  );
+  const hoisted = await waitForPage(server.url, '/page', 'HOISTED_ONE');
 
   if (
-    hoistedPage.includes('HOISTED_TWO') ||
-    hoistedBundle.includes('HOISTED_TWO')
+    hoisted.page.includes('HOISTED_TWO') ||
+    hoisted.bundle.includes('HOISTED_TWO')
   ) {
     throw new Error('站点外的已安装主题不应被开发服务监听。');
   }
@@ -624,7 +607,7 @@ try {
     tsxLayout('EXTERNAL_TWO'),
   );
 
-  await checkPage(server.url, 'EXTERNAL_TWO');
+  await waitForPage(server.url, '/page', 'EXTERNAL_TWO');
 } finally {
   await server.stop();
 }

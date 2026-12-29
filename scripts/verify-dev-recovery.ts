@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { file, hash, write } from 'bun';
 
 import { dev } from '../packages/core/src/dev';
-import { clientEntry, waitFor } from './verify-project';
+import { waitFor, waitForPage } from './verify-project';
 
 await using temp = await mkdtempDisposable(
   join(tmpdir(), 'phyllo-dev-recovery-'),
@@ -346,14 +346,7 @@ try {
   await write(article, ['# Article', '', 'Recreated'].join('\n'));
   await waitFor(first.url, '/published/nested/page', 200, href);
 
-  const restored = await waitFor(
-    first.url,
-    '/published/article',
-    200,
-    'Recreated',
-  );
-
-  await waitFor(first.url, clientEntry(restored), 200, 'Recreated');
+  await waitForPage(first.url, '/published/article', 'Recreated');
 
   await writeFragment(join(root, 'content/.fragments/note.mdx'), '<unclosed');
   await waitFor(first.url, '/article', 500);
