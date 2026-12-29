@@ -1,4 +1,4 @@
-import { HeadResources, usePage, usePages, useSite } from 'phyllo';
+import { HeadResources, usePage, usePages, useSite, withBase } from 'phyllo';
 import type { PropsWithChildren } from 'react';
 
 /**
@@ -23,12 +23,12 @@ export default function Layout({ children }: PropsWithChildren) {
       </head>
       <body>
         <header>
-          <a href="/">{site.title}</a>
+          <a href={site.base}>{site.title}</a>
           <nav>
             {pages
               .filter(article => article.url !== '/')
               .map(article => (
-                <a key={article.url} href={article.url}>
+                <a key={article.url} href={withBase(site.base, article.url)}>
                   {article.title}
                 </a>
               ))}
