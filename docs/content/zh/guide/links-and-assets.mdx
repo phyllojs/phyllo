@@ -100,6 +100,8 @@ static: {
 
 直接在 HTML 或 JSX 中写 `<img src="./images/preview.png" />` 时，浏览器会按页面地址解析路径。要让 Phyllo 随组件一起发布图片，可以 [用 `import` 导入图片](../themes/development.mdx#styles-and-interaction)。
 
+在 React 组件中，可以直接用 [`page.url`](../reference/hooks.mdx#use-page) 链接到页面。手写 `/logo.svg` 这样的站内路径时，可以用 [`withBase`](../reference/hooks.mdx#use-site) 添加部署前缀。
+
 ## 链接检查 \{#link-checks\}
 
 Phyllo 会检查 Markdown 中的相对链接和图片路径。以下情况会导致构建失败。
@@ -108,7 +110,7 @@ Phyllo 会检查 Markdown 中的相对链接和图片路径。以下情况会导
 - 相对链接指向内容目录之外的文件。
 - 引用的图片或其他资源文件不存在。
 
-Phyllo 不检查以 `/` 开头的地址对应的页面或文件是否存在。直接写在 HTML 或 JSX 的 `href` 和 `src` 属性中的地址也不会检查或改写。在 React 组件中，可以用 [`withBase`](../reference/hooks.mdx#use-site) 添加部署前缀。
+Phyllo 不检查以 `/` 开头的地址对应的页面或文件是否存在。直接写在 HTML 或 JSX 的 `href` 和 `src` 属性中的地址也不会检查或改写。
 
 如果同一页中有 [重复的锚点](../about/troubleshooting.mdx#duplicate-anchor)，构建就会失败。Phyllo 不检查链接指向的锚点是否存在。遇到链接错误时，请查阅 [故障排查](../about/troubleshooting.mdx#broken-links)。
 

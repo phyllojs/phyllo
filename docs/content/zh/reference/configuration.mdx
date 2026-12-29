@@ -29,7 +29,7 @@ export default {
 | `description`            | `undefined` | 页面的默认描述                 |
 | `head`                   | `{}`        | 追加 HTML 头部标签             |
 | `lang`                   | `undefined` | HTML 语言的默认值              |
-| `redirects`              | `{}`        | 页面地址之间的跳转映射         |
+| `redirects`              | `{}`        | 站内路径之间的跳转映射         |
 | `search`                 | `false`     | 是否生成本地搜索索引           |
 | `content`                | `'content'` | 相对于站点根目录的内容目录     |
 | `outdir`                 | `'dist'`    | 相对于站点根目录的构建输出目录 |
@@ -54,7 +54,9 @@ export default {
 
 `head.link` 的 `href` 和 `head.script` 的 `src` 以单个 `/` 开头时，Phyllo 也会添加部署前缀。外部网址保持原样。
 
-主题和 MDX 组件可以用 [`withBase`](./hooks.mdx#use-site) 生成链接。`head.base` 只输出 HTML 的 `<base>` 标签，不设置站点的部署路径。
+主题和 MDX 组件可以用 [`page.path`](./hooks.mdx#use-page) 匹配站内路径，直接用 `page.url` 生成链接。对于自定义配置中的站内路径，可以用 [`withBase`](./hooks.mdx#use-site) 添加部署前缀。
+
+`head.base` 只输出 HTML 的 `<base>` 标签，不设置站点的部署路径。
 
 ## 标题和描述 \{#metadata\}
 

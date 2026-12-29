@@ -48,7 +48,7 @@ links:
 
 `lang` is the HTML language tag and `label` is the name readers see in the menu. Define the shared `logo`, `links`, and `search` settings here too, so you only need to set them once.
 
-End each prefix with a slash. Omit the trailing slash from page URLs. For example, `/zh/` covers the homepage at `/zh` and articles such as `/zh/getting-started`. It doesn’t match `/zhongwen`.
+The theme matches language prefixes against site paths, which exclude the base path. End each prefix with a slash and omit the trailing slash from individual page paths. For example, `/zh/` covers the homepage at `/zh` and articles such as `/zh/getting-started`. It doesn’t match `/zhongwen`.
 
 Language prefixes can’t overlap. With `/docs/` and `/docs/zh/`, the same article could belong to two languages. Use separate directories such as `/docs/en/` and `/docs/zh/` instead.
 

@@ -29,26 +29,28 @@ content/
 
 ## 文件与页面地址 \{#page-urls\}
 
-文件路径决定页面地址。Phyllo 会省略文件扩展名。
+Phyllo 根据文件路径生成站内路径，省略文件扩展名。
 
-| 源文件                           | 页面地址              |
+| 源文件                           | 站内路径              |
 | -------------------------------- | --------------------- |
 | `content/index.mdx`              | `/`                   |
 | `content/getting-started.mdx`    | `/getting-started`    |
 | `content/guide/installation.mdx` | `/guide/installation` |
 | `content/guide/index.mdx`        | `/guide`              |
 
-页面地址以 `/` 开头，除根路径外不带尾斜杠。`.md` 与 `.mdx` 文件的地址规则相同。
+站内路径以 `/` 开头，除根路径外不带尾斜杠。`.md` 与 `.mdx` 文件的路径规则相同。
 
 预览时，访问 `/guide/` 或 `/guide.html` 会跳转到 `/guide`。部署后，[托管服务](./deployment.mdx#hosting) 负责处理这些地址。
 
-上面的示例使用默认的 [部署路径](./deployment.mdx#base) `/`。如果改为 `/docs/`，页面 `/guide` 的访问地址就是 `/docs/guide`。
+默认的 [部署路径](./deployment.mdx#base) 是 `/`，此时站内路径和访问地址相同。如果改为 `/docs/`，站内路径仍是 `/guide`，访问地址变为 `/docs/guide`。
 
 ## `index` 文件 \{#index-files\}
 
 `index.md` 或 `index.mdx` 映射到所在目录的地址，文件名不出现在地址中。根目录的 `index` 对应 `/`，`guide/index` 对应 `/guide`。
 
 为目录添加首页时，将正文写入 `index` 文件，无需额外配置。
+
+站点根路径 `/` 始终可用。根路径的重定向规则优先于 `index` 文件。如果两者都没有，Phyllo 会向主题提供一个 [虚拟首页](../reference/hooks.mdx#use-page)。
 
 ## 地址冲突 \{#conflicts\}
 

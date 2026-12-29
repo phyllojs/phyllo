@@ -43,14 +43,14 @@ A layout is a React component that returns the page structure. It receives the c
 Put the following code in `themes/local/src/index.tsx`.
 
 ```tsx
-import { HeadResources, usePage, usePages, useSite, withBase } from 'phyllo';
+import { HeadResources, usePage, usePages, useSite } from 'phyllo';
 import type { PropsWithChildren } from 'react';
 
 export default function Layout({ children }: PropsWithChildren) {
   const site = useSite();
   const page = usePage();
   const pages = usePages();
-  const showList = page.url === '/' && !page.hasContent;
+  const showList = page.path === '/' && !page.hasContent;
   const description = page.description ?? site.description;
 
   return (
@@ -72,8 +72,8 @@ export default function Layout({ children }: PropsWithChildren) {
               {pages
                 .filter(article => article.hasContent)
                 .map(article => (
-                  <li key={article.url}>
-                    <a href={withBase(site.base, article.url)}>{article.title}</a>
+                  <li key={article.path}>
+                    <a href={article.url}>{article.title}</a>
                   </li>
                 ))}
             </ul>
@@ -87,13 +87,15 @@ export default function Layout({ children }: PropsWithChildren) {
 }
 ```
 
-`PropsWithChildren` declares an optional `children` prop. At `/`, the layout checks whether the homepage has a body. If it’s empty, the layout lists all pages that have content. Add content to `content/index.mdx` to replace the list.
+`PropsWithChildren` declares an optional `children` prop. If the homepage has no body content, the layout lists all pages that have content. Add content to `content/index.mdx` to replace the list.
+
+The layout checks `page.path === '/'` to identify the homepage. This works even when you deploy under `/docs/`. Each article’s `url` already includes the base path, so you can use it directly in `href`.
 
 A theme is a React component. It can return a complete HTML document, a JSX fragment, or `null`. Returning `null` leaves the page without theme content.
 
 Phyllo renders the component as written. It doesn’t require particular elements or add a document wrapper. The browser handles omitted document tags when it parses the HTML.
 
-If your theme returns `<html>` or `<head>`, place `<HeadResources />` inside `<head>`. It loads theme styles and client scripts, adds the head tags from your site configuration, and supplies the page URL and asset information the browser needs for hydration.
+If your theme returns `<html>` or `<head>`, place `<HeadResources />` inside `<head>`. It loads theme styles and client scripts, adds the head tags from your site configuration, and supplies the page’s route and asset information the browser needs for hydration.
 
 If your theme returns only a body fragment or `null`, omit `<HeadResources />`. Phyllo outputs those resources before the body content, and the browser places them in `<head>`.
 

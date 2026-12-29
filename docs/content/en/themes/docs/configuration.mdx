@@ -17,6 +17,8 @@ Put shared settings in the frontmatter of `content/index.mdx`. Keep this file on
 
 A language homepage inherits `nav` from the root homepage. Setting `nav` on a language homepage replaces the entire list for that language.
 
+Omit the [base path](../../reference/configuration.mdx#base) from internal links, image paths, and language prefixes. For example, set `logo` to `/logo.svg` even when you deploy under `/docs/`.
+
 The theme reads `hero` and `features` only from the current page. The `home` layout displays both automatically when the page has no body content. In MDX, you can also [place the components yourself](./homepage.mdx#compose-a-home-page).
 
 ## `nav` \{#nav\}
@@ -28,7 +30,7 @@ Each entry needs `label` and exactly one of `href`, `sidebar`, or `items`.
 | Field     | Type   | Purpose                                                                      |
 | --------- | ------ | ---------------------------------------------------------------------------- |
 | `label`   | String | Name in the top bar or dropdown menu                                         |
-| `href`    | String | Direct link to a page or an external site                                    |
+| `href`    | String | A site path starting with `/`, an anchor on the current page, or an external URL |
 | `sidebar` | Array  | Sidebar groups for a section. Selecting the section opens its first article. |
 | `items`   | Array  | Sections or direct links in a dropdown menu                                  |
 
@@ -51,7 +53,7 @@ A top-level section opens the first article in its sidebar. Previous and next li
 
 | Field   | Type   | Purpose                                                       |
 | ------- | ------ | ------------------------------------------------------------- |
-| `href`  | String | Required page URL within the site, such as `/getting-started` |
+| `href`  | String | Required site path, such as `/getting-started`                |
 | `label` | String | Optional sidebar label. Defaults to the page title.           |
 
 Article links can’t have `items`. Each `href` must point to an existing page. You can link to articles in any directory. Within a single `nav` list, an article can appear in only one sidebar and only once.
@@ -155,7 +157,7 @@ locales:
     label: English
 ```
 
-Each key is a URL prefix ending in a slash. For example, `/zh/` matches `/zh` and its descendants but excludes `/zhongwen`. Percent-encode any non-ASCII characters in the prefix.
+Each key is a site path prefix ending in a slash. For example, `/zh/` matches `/zh` and its descendants but excludes `/zhongwen`. Percent-encode any non-ASCII characters in the prefix.
 
 | Field   | Type   | Purpose                                              |
 | ------- | ------ | ---------------------------------------------------- |
@@ -168,7 +170,7 @@ Use separate directories for each language. Prefixes can’t be nested or use th
 
 Once you declare `/en/`, only `content/en/index.md` or `content/en/index.mdx` can provide `/en`. Using `content/en.md` or `content/en.mdx` causes a build error even if there’s no English homepage.
 
-The menu appears in the top bar when you declare at least two languages. It sorts by display name using English collation, then by language tag for identical names. The order stays the same regardless of configuration order, browser language, or current page. The current URL determines the selected language. The first menu entry doesn’t set a default language.
+The menu appears in the top bar when you declare at least two languages. It sorts by display name using English collation, then by language tag for identical names. The order stays the same regardless of configuration order, browser language, or current page. The current page’s site path determines the selected language. The first menu entry doesn’t set a default language.
 
 The theme provides Chinese and English interface text. For other languages, it uses English interface text and keeps your article content, menu labels, and HTML language tags.
 

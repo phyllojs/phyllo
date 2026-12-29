@@ -25,7 +25,9 @@ export function SiteLogo() {
 
 `site.base` holds the [base path](./configuration.mdx#base) and defaults to `/`. The example uses `withBase` to build the URL for `public/logo.svg`. If you deploy the site under `/docs/`, the image URL is `/docs/logo.svg`.
 
-`withBase(base, url)` adds the base path only to site paths that start with a single `/`. It leaves external URLs, relative paths, query strings, and anchors unchanged. URLs for imported images and local search results already include the base path, so you can use them directly.
+`withBase(base, url)` adds the base path only to site paths that start with a single `/`. It leaves external URLs, relative paths, query strings, and anchors unchanged.
+
+Page URLs, local search result URLs, and imported image URLs already include the base path. Use them directly to avoid adding the prefix twice.
 
 The type marks `search` as optional, but Phyllo supplies a Boolean at runtime indicating whether it generates a local search index. The theme decides whether to show a search control.
 
@@ -33,30 +35,34 @@ The type marks `search` as optional, but Phyllo supplies a Boolean at runtime in
 
 ## `usePage` \{#use-page\}
 
-Use `usePage()` to read metadata for the current page.
+`usePage()` returns a `PageData` object for the current page. Use `page.path` to identify the page and `page.url` to link to it.
 
 ```tsx
-import { usePage, useSite, withBase } from 'phyllo';
+import { usePage } from 'phyllo';
 
 export function CurrentPage() {
-  const { base } = useSite();
   const page = usePage();
-  return <a href={withBase(base, page.url)}>{page.title}</a>;
+  return <a href={page.url}>{page.title}</a>;
 }
 ```
 
 | Field         | Type                      | Description                                            |
 | ------------- | ------------------------- | ------------------------------------------------------ |
-| `url`         | `string`                  | Site path without `base`, such as `/guide`             |
+| `path`        | `ContentPagePath` or `'/'` | Site path without the base path                        |
+| `url`         | `string`                  | URL including the base path, without the domain        |
 | `title`       | `string`                  | [Page title](./configuration.mdx#metadata)             |
 | `description` | `string` or `undefined`   | The page’s own description, excluding the site default |
 | `filePath`    | `string` or `undefined`   | Source file path relative to the content directory     |
 | `frontmatter` | `Record<string, unknown>` | Frontmatter of the page being rendered                 |
 | `hasContent`  | `boolean`                 | Whether the source file contains body content          |
 
+For example, if you deploy under `/docs/`, the page at `content/guide/index.mdx` has a `path` of `/guide` and a `url` of `/docs/guide`. On the root homepage, `page.path` is always `/` and `page.url` equals `site.base`.
+
+`ContentPagePath` is the union of the site paths for all pages with source files. It defaults to `string` if Phyllo hasn’t generated the type declarations yet or the site has no articles. Even if the homepage has no source file, `usePage().path` can still be `'/'`.
+
 `hasContent` ignores whitespace, comments, reference definitions, and standalone imports and exports. Images, code blocks, JSX, and expressions count as body content. Phyllo checks the source syntax without evaluating whether a component renders anything visible.
 
-If there’s no source file for the root homepage, Phyllo supplies these defaults.
+If the homepage has no source file and you haven’t configured a redirect from `/`, Phyllo renders a virtual homepage with these defaults.
 
 - `filePath` is `undefined`.
 - `title` is an empty string.
@@ -85,10 +91,9 @@ Inside an imported snippet, `useFrontmatter()` reads the host page’s fields. T
 `usePages()` returns metadata for every page that has a source file.
 
 ```tsx
-import { usePages, useSite, withBase } from 'phyllo';
+import { usePages } from 'phyllo';
 
 export function GuideLinks() {
-  const { base } = useSite();
   const pages = usePages().filter(page =>
     page.filePath.startsWith('en/guide/'),
   );
@@ -96,8 +101,8 @@ export function GuideLinks() {
   return (
     <ul>
       {pages.map(page => (
-        <li key={page.url}>
-          <a href={withBase(base, page.url)}>{page.title}</a>
+        <li key={page.path}>
+          <a href={page.url}>{page.title}</a>
         </li>
       ))}
     </ul>
@@ -105,9 +110,9 @@ export function GuideLinks() {
 }
 ```
 
-The return value is a read-only `ContentPage[]` with the same fields as `PageData`. Every entry has a `filePath`, and `url` is one of the generated article URLs.
+The return value is a read-only `ContentPage[]` with the same fields as `PageData`. Every entry has a `filePath`.
 
-The list includes homepages and redirected pages that have source files. Redirect rules alone don’t add entries, and the default homepage is absent if it has no source file.
+Each entry’s `path` has the type `ContentPagePath`. The list includes `/` only if the homepage has a source file. Redirects don’t add or remove entries.
 
 Page metadata loads with the [entry script](../about/faq.mdx#client-scripts). `usePages()` reads this list directly without fetching article bodies.
 
@@ -115,7 +120,7 @@ Themes can filter and sort the list. Changing the order of links in the navigati
 
 When filtering `page.filePath` by directory, include the trailing slash to match a complete directory name. For example, `startsWith('en/')` excludes `en-other/`.
 
-Phyllo generates `.phyllo/types.d.ts` with type hints for page URLs and content directories. Preview and build update this file automatically. To update it separately, run `phyllo sync` from the site root. See [Sync type declarations](./cli.mdx#sync).
+Phyllo updates `.phyllo/types.d.ts` automatically during development and builds. To update the declarations separately, see [Sync type declarations](./cli.mdx#sync).
 
 ## `useSearch` \{#use-search\}
 

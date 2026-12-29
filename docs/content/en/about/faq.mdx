@@ -79,7 +79,7 @@ At build time, React renders the theme and article into static HTML. Once the br
 
 ## Do more articles mean more JavaScript? \{#client-scripts\}
 
-Yes. The entry script shared by all pages includes each page’s URL, title, [frontmatter](../guide/frontmatter.mdx), and the path to its content module. This data typically grows as you add articles.
+Yes. The entry script shared by all pages includes each article’s site path, title, [frontmatter](../guide/frontmatter.mdx), and the path to its content module. This data typically grows as you add articles.
 
 Article bodies load one page at a time. Along with React and the theme, the browser loads the current page’s content module and its dependencies. The length of the article and the components it imports affect how much JavaScript that page needs.
 

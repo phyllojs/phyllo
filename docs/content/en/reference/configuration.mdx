@@ -33,7 +33,7 @@ Each theme defines its own settings. The documentation theme reads navigation an
 | `description`            | `undefined` | Default page description                                   |
 | `head`                   | `{}`        | Additional HTML head tags                                  |
 | `lang`                   | `undefined` | Default HTML language                                      |
-| `redirects`              | `{}`        | Mappings from old page URLs to new ones                    |
+| `redirects`              | `{}`        | Mappings from old site paths to new ones                   |
 | `search`                 | `false`     | Whether to generate the local search index                 |
 | `content`                | `'content'` | Content directory relative to the site root                |
 | `outdir`                 | `'dist'`    | Build output directory relative to the site root           |
@@ -58,7 +58,9 @@ Omit the prefix from paths in `redirects`, `static`, and the documentation theme
 
 Phyllo also adds the base path to `href` values in `head.link` and `src` values in `head.script` when they start with a single `/`. External URLs stay unchanged.
 
-In themes and MDX components, use [`withBase`](./hooks.mdx#use-site) to build links. The separate `head.base` option adds an HTML `<base>` tag and has no effect on the site’s base path.
+In themes and MDX components, use [`page.path`](./hooks.mdx#use-page) to match a route and `page.url` to link to the page. Use [`withBase`](./hooks.mdx#use-site) to add the base path to site paths from your own configuration.
+
+The separate `head.base` option adds an HTML `<base>` tag and has no effect on the site’s base path.
 
 ## Title and description \{#metadata\}
 

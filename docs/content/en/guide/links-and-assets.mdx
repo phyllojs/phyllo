@@ -104,6 +104,8 @@ Paths resolve from the directory containing the source file. If you move an arti
 
 If you write `<img src="./images/preview.png" />` directly in HTML or JSX, the browser resolves the path relative to the page URL. To have Phyllo publish an image with a component, [use `import` to load the image](../themes/development.mdx#styles-and-interaction).
 
+In React components, use [`page.url`](../reference/hooks.mdx#use-page) directly for page links. For paths you supply yourself, such as `/logo.svg`, use [`withBase`](../reference/hooks.mdx#use-site) to add the base path.
+
 ## Link checks \{#link-checks\}
 
 Phyllo checks relative links and image paths written in Markdown. The build fails in any of these cases.
@@ -112,7 +114,7 @@ Phyllo checks relative links and image paths written in Markdown. The build fail
 - A relative link points outside the content directory.
 - An image or another referenced asset is missing.
 
-For paths that start with `/`, Phyllo doesn’t check whether the target page or file exists. It doesn’t check or rewrite `href` and `src` values you set directly in HTML or JSX. In React components, use [`withBase`](../reference/hooks.mdx#use-site) to add the base path.
+For paths that start with `/`, Phyllo doesn’t check whether the target page or file exists. It doesn’t check or rewrite `href` and `src` values you set directly in HTML or JSX.
 
 [Duplicate anchors](../about/troubleshooting.mdx#duplicate-anchor) on a page cause a build error. Phyllo doesn’t check whether the target page contains the anchor specified in a link.
 

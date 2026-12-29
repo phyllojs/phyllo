@@ -21,7 +21,9 @@ export function SiteLogo() {
 
 `site.base` 是 [部署路径](./configuration.mdx#base)，默认为 `/`。上例用 `withBase` 为 `public/logo.svg` 生成访问地址。部署到 `/docs/` 时，图片地址为 `/docs/logo.svg`。
 
-`withBase(base, url)` 只为以单个 `/` 开头的站内路径添加前缀。外部网址、相对路径、查询参数和锚点保持原样。通过 `import` 导入的图片和本地搜索结果已经包含部署路径，可以直接使用。
+`withBase(base, url)` 只为以单个 `/` 开头的站内路径添加部署前缀。外部网址、相对路径、查询参数和锚点保持原样。
+
+页面和本地搜索结果的 `url` 都已包含部署前缀。通过 `import` 导入的图片地址也可以直接使用。再次调用 `withBase` 会重复添加前缀。
 
 `search` 在类型定义中是可选字段。Phyllo 在运行时会传入布尔值，表示是否生成本地搜索索引。主题决定是否显示搜索入口。
 
@@ -29,30 +31,34 @@ export function SiteLogo() {
 
 ## `usePage` \{#use-page\}
 
-使用 `usePage()` 读取当前页面的信息。
+`usePage()` 返回当前页面的 `PageData`。匹配路由时用 `page.path`，生成链接时用 `page.url`。
 
 ```tsx
-import { usePage, useSite, withBase } from 'phyllo';
+import { usePage } from 'phyllo';
 
 export function CurrentPage() {
-  const { base } = useSite();
   const page = usePage();
-  return <a href={withBase(base, page.url)}>{page.title}</a>;
+  return <a href={page.url}>{page.title}</a>;
 }
 ```
 
 | 字段          | 类型                      | 说明                                     |
 | ------------- | ------------------------- | ---------------------------------------- |
-| `url`         | `string`                  | 不含部署前缀的站内路径，例如 `/guide`    |
+| `path`        | `ContentPagePath` 或 `'/'` | 不含部署前缀的站内路径                   |
+| `url`         | `string`                  | 含部署前缀的访问地址，不含域名           |
 | `title`       | `string`                  | [页面名称](./configuration.mdx#metadata) |
 | `description` | `string` 或 `undefined`   | 当前页的描述，不包含站点默认描述         |
 | `filePath`    | `string` 或 `undefined`   | 相对于内容目录的源文件路径               |
 | `frontmatter` | `Record<string, unknown>` | 当前渲染页面的配置                       |
 | `hasContent`  | `boolean`                 | 源文件是否包含正文语法                   |
 
+例如，站点部署在 `/docs/` 下时，`content/guide/index.mdx` 的 `path` 是 `/guide`，`url` 是 `/docs/guide`。站点首页的 `path` 始终是 `/`，`url` 等于 `site.base`。
+
+`ContentPagePath` 是所有文章路径的联合类型。尚未生成类型声明或站点没有文章时，它默认为 `string`。即使首页没有源文件，`usePage().path` 也可以是 `'/'`。
+
 `hasContent` 忽略空白、注释、引用定义和独立的导入导出语句。图片、代码块、JSX 和表达式都属于正文。Phyllo 只检查源文件中的语法，不判断组件执行后是否显示内容。
 
-如果站点首页没有源文件，Phyllo 会使用以下默认值。
+如果首页没有源文件，且未配置根路径重定向，Phyllo 会为主题提供一个虚拟首页。各字段的默认值如下。
 
 - `filePath` 为 `undefined`。
 - `title` 为空字符串。
@@ -81,10 +87,9 @@ export function Summary() {
 使用 `usePages()` 获取页面元数据。列表只包含有源文件的页面。
 
 ```tsx
-import { usePages, useSite, withBase } from 'phyllo';
+import { usePages } from 'phyllo';
 
 export function GuideLinks() {
-  const { base } = useSite();
   const pages = usePages().filter(page =>
     page.filePath.startsWith('zh/guide/'),
   );
@@ -92,8 +97,8 @@ export function GuideLinks() {
   return (
     <ul>
       {pages.map(page => (
-        <li key={page.url}>
-          <a href={withBase(base, page.url)}>{page.title}</a>
+        <li key={page.path}>
+          <a href={page.url}>{page.title}</a>
         </li>
       ))}
     </ul>
@@ -101,9 +106,9 @@ export function GuideLinks() {
 }
 ```
 
-返回值是只读的 `ContentPage[]`，字段与 `PageData` 相同。每一项都有 `filePath`，`url` 的取值来自生成的文章地址。
+返回值是只读的 `ContentPage[]`，字段与 `PageData` 相同。每一项都有 `filePath`。
 
-列表包含有源文件的首页。即使页面地址已重定向，列表仍会保留该页面的元数据。Phyllo 不会为重定向规则或没有源文件的默认首页额外创建条目。
+列表中的 `page.path` 类型为 `ContentPagePath`。首页有源文件时，列表才包含 `/`。重定向规则不影响列表内容。
 
 页面元数据随 [入口脚本](../about/faq.mdx#client-scripts) 一起加载。`usePages()` 直接读取这份列表，不会请求文章正文。
 
@@ -111,7 +116,7 @@ export function GuideLinks() {
 
 按目录筛选时，请用 `page.filePath` 判断目录边界。例如，`startsWith('zh/')` 不会匹配 `zh-other/`。
 
-Phyllo 生成的 `.phyllo/types.d.ts` 为页面地址和内容目录提供类型提示。预览和构建时，Phyllo 会自动更新这个文件。如需单独更新，请在站点根目录运行 `phyllo sync`。用法见 [同步类型声明](./cli.mdx#sync)。
+预览和构建时，Phyllo 会自动更新 `.phyllo/types.d.ts`。如需单独更新，见 [同步类型声明](./cli.mdx#sync)。
 
 ## `useSearch` \{#use-search\}
 

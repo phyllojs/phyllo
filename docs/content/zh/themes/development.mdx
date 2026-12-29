@@ -39,14 +39,14 @@ themes/local/
 在 `themes/local/src/index.tsx` 中写入以下布局。
 
 ```tsx
-import { HeadResources, usePage, usePages, useSite, withBase } from 'phyllo';
+import { HeadResources, usePage, usePages, useSite } from 'phyllo';
 import type { PropsWithChildren } from 'react';
 
 export default function Layout({ children }: PropsWithChildren) {
   const site = useSite();
   const page = usePage();
   const pages = usePages();
-  const showList = page.url === '/' && !page.hasContent;
+  const showList = page.path === '/' && !page.hasContent;
   const description = page.description ?? site.description;
 
   return (
@@ -68,8 +68,8 @@ export default function Layout({ children }: PropsWithChildren) {
               {pages
                 .filter(article => article.hasContent)
                 .map(article => (
-                  <li key={article.url}>
-                    <a href={withBase(site.base, article.url)}>{article.title}</a>
+                  <li key={article.path}>
+                    <a href={article.url}>{article.title}</a>
                   </li>
                 ))}
             </ul>
@@ -83,11 +83,13 @@ export default function Layout({ children }: PropsWithChildren) {
 }
 ```
 
-`PropsWithChildren` 为布局声明可选的 `children` 属性。访问 `/` 时，如果首页没有正文，布局就会列出所有包含正文的页面。在 `content/index.mdx` 中写入正文即可替换列表。
+`PropsWithChildren` 为布局声明可选的 `children` 属性。首页没有正文时，布局会列出所有包含正文的页面。在 `content/index.mdx` 中写入正文即可替换列表。
+
+布局通过 `page.path === '/'` 判断当前页是否为首页。即使站点部署在 `/docs/` 下，这个判断仍然有效。文章的 `url` 已包含部署前缀，可以直接用作链接。
 
 主题是普通的 React 组件，可以返回完整的 HTML 文档、JSX 片段或 `null`。Phyllo 直接渲染组件的返回值，不要求特定标签，也不额外添加文档结构。浏览器解析 HTML 时会处理省略的文档标签。主题返回 `null` 时，页面不显示主题内容。
 
-如果主题返回 `<html>` 或 `<head>`，请将 `<HeadResources />` 放在 `<head>` 内。这个组件会引入主题样式和客户端脚本，并输出站点配置的头部标签。它还会写入当前页面的地址和资源信息，供浏览器接管页面时使用。
+如果主题返回 `<html>` 或 `<head>`，请将 `<HeadResources />` 放在 `<head>` 内。这个组件会引入主题样式和客户端脚本，并输出站点配置的头部标签。它还会写入当前页面的站内路径和资源信息，供浏览器接管页面时使用。
 
 如果主题只返回正文片段或 `null`，请省略 `<HeadResources />`。Phyllo 会在正文前输出这些资源，浏览器会将它们解析到 `<head>` 中。
 

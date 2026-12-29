@@ -33,26 +33,28 @@ Directory names become part of the URL. When you move a file, update any links t
 
 ## From files to URLs \{#page-urls\}
 
-Page URLs follow the file path without the extension.
+Phyllo derives each page’s path within the site from its file path, dropping the extension.
 
-| Source file                      | Page URL              |
+| Source file                      | Site path             |
 | -------------------------------- | --------------------- |
 | `content/index.mdx`              | `/`                   |
 | `content/getting-started.mdx`    | `/getting-started`    |
 | `content/guide/installation.mdx` | `/guide/installation` |
 | `content/guide/index.mdx`        | `/guide`              |
 
-URLs start with `/` and have no trailing slash except at the root. The same rules apply to `.md` and `.mdx` files.
+Site paths start with `/` and have no trailing slash except at the root. The same rules apply to `.md` and `.mdx` files.
 
 During development, both `/guide/` and `/guide.html` redirect to `/guide`. After deployment, your [hosting service](./deployment.mdx#hosting) handles those URLs.
 
-These examples use the default [base path](./deployment.mdx#base) of `/`. If you set `base` to `'/docs/'`, the `/guide` page is available at `/docs/guide`.
+With the default [base path](./deployment.mdx#base) of `/`, you can use each site path directly as a URL. If you set `base` to `'/docs/'`, the site path stays `/guide` and the URL becomes `/docs/guide`.
 
 ## `index` files \{#index-files\}
 
 An `index.md` or `index.mdx` file uses the URL of its directory. For example, the top-level `index` maps to `/`, and `guide/index` maps to `/guide`.
 
 To give a directory a landing page, write the content in its `index` file. No configuration is required.
+
+The site root (`/`) always has a route. A redirect from `/` takes precedence over the root `index` file. If you have neither, Phyllo passes a [virtual homepage](../reference/hooks.mdx#use-page) to the theme.
 
 ## Route conflicts \{#conflicts\}
 

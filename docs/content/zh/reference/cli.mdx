@@ -75,7 +75,7 @@ phyllo build
 phyllo sync
 ```
 
-`sync` 扫描内容目录，根据文件路径生成页面地址和内容目录的类型。命令会把类型写入 `.phyllo/types.d.ts`。如果多个源文件对应同一地址，或页面占用了 `/_phyllo` 及其子路径，命令就会报错。
+`sync` 扫描内容目录，将站内路径和内容目录的类型声明写入 `.phyllo/types.d.ts`。站内路径不含部署前缀。如果多个源文件对应同一路径，或页面占用了 `/_phyllo` 及其子路径，命令就会报错。
 
 `sync` 不编译正文。要检查 Markdown 中的 [相对链接](../guide/links-and-assets.mdx#link-checks)、重定向目标和 [输出路径冲突](../guide/routing.mdx#conflicts)，请运行 `phyllo dev` 或 `phyllo build`。
 

@@ -79,7 +79,7 @@ Phyllo replaces the entire output directory only after writing all files success
 phyllo sync
 ```
 
-`sync` scans the content directory and writes types for page URLs and content directories to `.phyllo/types.d.ts`. It reports an error if multiple source files map to the same URL or if a page uses `/_phyllo` or any path under it.
+`sync` scans the content directory and writes type declarations for site paths and content directories to `.phyllo/types.d.ts`. Site paths exclude the base path. The command reports an error if multiple source files map to the same path or if a page uses `/_phyllo` or any path under it.
 
 `sync` skips article compilation. Run `phyllo dev` or `phyllo build` to check [relative Markdown links](../guide/links-and-assets.mdx#link-checks), redirect targets, and [output path conflicts](../guide/routing.mdx#conflicts).
 
