@@ -94,15 +94,6 @@ export type NavItem =
     };
 
 /**
- * 站点数据与首页 frontmatter 中声明的展示配置。
- */
-export interface DocsSite extends SiteData {
-  logo?: string;
-  links?: { icon: LinkIcon; href: string }[];
-  nav?: NavItem[];
-}
-
-/**
  * 语言范围：语言标签与界面显示名。
  */
 export interface DocsLocale {
@@ -129,10 +120,12 @@ export interface HeroOptions {
 /**
  * 文档主题的首页 frontmatter。
  */
-export interface DocsFrontmatter
-  extends Pick<DocsSite, 'logo' | 'links' | 'nav'>, Frontmatter {
+export interface DocsFrontmatter extends Frontmatter {
   /** 首页标题，省略时使用站点标题。 */
   title?: string;
+  logo?: string;
+  links?: { icon: LinkIcon; href: string }[];
+  nav?: NavItem[];
   /** 根首页中的语言范围映射，键使用 /zh/ 形式。 */
   locales?: Record<string, DocsLocale>;
   /** 根首页中的搜索配置。省略时跟随站点的本地索引开关。 */

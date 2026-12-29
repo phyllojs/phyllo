@@ -12,7 +12,6 @@ export type {
   DocsFrontmatter,
   DocsLocale,
   DocsSearch,
-  DocsSite,
   HeroOptions,
   NavItem,
   NavLink,
